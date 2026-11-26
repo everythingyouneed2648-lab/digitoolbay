@@ -1,0 +1,29 @@
+---
+import type { ToolDefinition } from '../data/tools/types';
+import ToolCard from './ToolCard.astro';
+
+interface Props {
+  tools: ToolDefinition[];
+  heading?: string;
+}
+
+const { tools, heading = 'Related Tools' } = Astro.props;
+---
+
+{tools.length > 0 && (
+  <section aria-labelledby="related-tools-heading" class="mt-12 border-t border-slate-200 pt-10 no-print">
+    <div class="flex items-center justify-between gap-4">
+      <h2 id="related-tools-heading" class="text-xl font-bold text-slate-900">
+        {heading}
+      </h2>
+      <a href="/categories/" class="text-sm font-semibold text-sky-700 hover:underline">
+        Browse all 100 tools &rarr;
+      </a>
+    </div>
+    <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {tools.map((t) => (
+        <ToolCard tool={t} />
+      ))}
+    </div>
+  </section>
+)}

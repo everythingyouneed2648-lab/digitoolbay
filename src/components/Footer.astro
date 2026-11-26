@@ -1,0 +1,72 @@
+---
+import { CATEGORIES } from '../data/categories';
+import { SITE } from '../data/site';
+---
+
+<footer class="mt-16 border-t border-slate-200 bg-slate-950 text-slate-300 no-print">
+  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <a href="/" class="inline-flex items-center gap-2 text-lg font-extrabold text-white">
+          <span>DigiTool<span class="text-sky-400">Bay</span></span>
+        </a>
+        <p class="mt-3 text-sm text-slate-400 leading-relaxed">
+          {SITE.tagline} Fast, privacy-first online utilities built for everyday calculations, writing, development, images, PDFs, SEO, and global productivity.
+        </p>
+        <p class="mt-3 text-xs text-slate-500">
+          Browser-first execution: your text, files, and inputs stay on your device whenever processed locally.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-white">Tool Categories</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          {CATEGORIES.slice(0, 5).map((cat) => (
+            <li>
+              <a href={`/categories/${cat.slug}/`} class="text-slate-400 hover:text-white transition-colors">
+                {cat.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-white">More Utilities</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          {CATEGORIES.slice(5).map((cat) => (
+            <li>
+              <a href={`/categories/${cat.slug}/`} class="text-slate-400 hover:text-white transition-colors">
+                {cat.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-white">Trust &amp; Policies</h2>
+        <ul class="mt-3 space-y-2 text-sm">
+          <li><a href="/about/" class="text-slate-400 hover:text-white">About Us</a></li>
+          <li><a href="/contact/" class="text-slate-400 hover:text-white">Contact Us</a></li>
+          <li><a href="/blog/" class="text-slate-400 hover:text-white">Guides &amp; Editorial</a></li>
+          <li><a href="/legal/editorial-policy/" class="text-slate-400 hover:text-white">Editorial Policy</a></li>
+          <li><a href="/legal/privacy-policy/" class="text-slate-400 hover:text-white">Privacy Policy</a></li>
+          <li><a href="/legal/terms-of-service/" class="text-slate-400 hover:text-white">Terms of Service</a></li>
+          <li><a href="/legal/disclaimer/" class="text-slate-400 hover:text-white">Disclaimer</a></li>
+          <li><a href="/legal/affiliate-disclosure/" class="text-slate-400 hover:text-white">Affiliate Disclosure</a></li>
+          <li>
+            <button type="button" id="open-consent-prefs" class="text-left text-slate-400 hover:text-white underline underline-offset-2">
+              Cookie &amp; Consent Settings
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+      <p>&copy; 2026 {SITE.brandName} ({SITE.siteUrl}). All tools provided as-is for informational utility.</p>
+      <p>Zero server file storage &middot; Mobile-first static web platform</p>
+    </div>
+  </div>
+</footer>

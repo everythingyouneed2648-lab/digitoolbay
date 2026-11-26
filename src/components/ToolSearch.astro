@@ -1,0 +1,263 @@
+---
+import { TOOLS } from '../data/tools';
+import { CATEGORY_MAP } from '../data/categories';
+
+const searchIndex = TOOLS.map((t) => ({
+  id: t.id,
+  name: t.name,
+  slug: t.slug,
+  category: CATEGORY_MAP[t.categorySlug]?.name || t.categorySlug,
+  shortDescription: t.shortDescription,
+  terms: [t.name, CATEGORY_MAP[t.categorySlug]?.name || '', ...t.keywords, ...t.synonyms, t.shortDescription]
+    .join(' ')
+    .toLowerCase(),
+}));
+
+const quickExamples = [
+  { label: 'Percentage', q: 'percentage' },
+  { label: 'JSON Formatter', q: 'json' },
+  { label: 'Merge PDF', q: 'pdf' },
+  { label: 'Image Compressor', q: 'compress' },
+  { label: 'QR Code', q: 'qr' },
+  { label: 'Password', q: 'password' },
+];
+---
+
+<div id="tool-search" class="relative mx-auto max-w-3xl">
+  <label for="dtb-global-search-input" class="sr-only">
+    Search 100 DigiToolBay tools by name, category, or task
+  </label>
+  <div class="relative flex items-center">
+    <svg
+      class="pointer-events-none absolute left-4 h-5 w-5 text-slate-400"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+    <input
+      id="dtb-global-search-input"
+      type="search"
+      autocomplete="off"
+      placeholder="Search 100 tools (e.g., percentage, merge pdf, base64, emi, resize image)..."
+      class="w-full min-h-[52px] rounded-2xl border border-slate-300 bg-white pl-12 pr-20 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-sky-600 focus:outline-none focus:ring-4 focus:ring-sky-500/15"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls="dtb-search-results"
+    />
+    <button
+      id="dtb-search-clear"
+      type="button"
+      class="hidden absolute right-3 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+      aria-label="Clear search query"
+    >
+      Clear
+    </button>
+  </div>
+
+  <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600">
+    <span class="font-medium text-slate-500">Popular searches:</span>
+    {quickExamples.map((item) => (
+      <button
+        type="button"
+        data-search-preset={item.q}
+        class="rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700 hover:border-sky-400 hover:text-sky-700"
+      >
+        {item.label}
+      </button>
+    ))}
+  </div>
+
+  <div
+    id="dtb-search-results"
+    role="listbox"
+    aria-label="Tool search results"
+    class="hidden absolute left-0 right-0 z-30 mt-2 max-h-[26rem] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+  ></div>
+</div>
+
+<script type="application/json" id="dtb-search-data" set:html={JSON.stringify(searchIndex)} />
+
+<script>
+  interface SearchItem {
+    id: number;
+    name: string;
+    slug: string;
+    category: string;
+    shortDescription: string;
+    terms: string;
+  }
+
+  const dataEl = document.getElementById('dtb-search-data');
+  const input = document.getElementById('dtb-global-search-input') as HTMLInputElement | null;
+  const resultsEl = document.getElementById('dtb-search-results');
+  const clearBtn = document.getElementById('dtb-search-clear');
+
+  if (dataEl && input && resultsEl) {
+    const searchInput = input;
+    const resultsBox = resultsEl;
+    const items: SearchItem[] = JSON.parse(dataEl.textContent || '[]');
+    let activeIdx = -1;
+    let currentMatches: SearchItem[] = [];
+
+    function scoreItem(item: SearchItem, tokens: string[]): number {
+      const nameLower = item.name.toLowerCase();
+      const catLower = item.category.toLowerCase();
+      let score = 0;
+      for (const tok of tokens) {
+        if (!item.terms.includes(tok)) return -1;
+        if (nameLower === tok) score += 100;
+        else if (nameLower.startsWith(tok)) score += 45;
+        else if (nameLower.includes(tok)) score += 25;
+        else if (catLower.includes(tok)) score += 12;
+        else score += 5;
+      }
+      return score;
+    }
+
+    function renderResults(query: string) {
+      const cleaned = query.trim().toLowerCase();
+      clearBtn?.classList.toggle('hidden', cleaned.length === 0);
+
+      if (!cleaned) {
+        resultsBox.classList.add('hidden');
+        resultsBox.innerHTML = '';
+        searchInput.setAttribute('aria-expanded', 'false');
+        currentMatches = [];
+        activeIdx = -1;
+        return;
+      }
+
+      const tokens = cleaned.split(/\s+/).filter(Boolean);
+      const scored: Array<{ item: SearchItem; score: number }> = [];
+      for (const item of items) {
+        const s = scoreItem(item, tokens);
+        if (s >= 0) scored.push({ item, score: s });
+      }
+      scored.sort((a, b) => b.score - a.score || a.item.id - b.item.id);
+      currentMatches = scored.slice(0, 12).map((x) => x.item);
+      activeIdx = currentMatches.length > 0 ? 0 : -1;
+
+      resultsBox.innerHTML = '';
+      if (currentMatches.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'p-4 text-sm text-slate-600';
+        const p1 = document.createElement('p');
+        p1.className = 'font-semibold text-slate-900';
+        p1.textContent = `No tools matched "${query.trim()}".`;
+        const p2 = document.createElement('p');
+        p2.className = 'mt-1 text-xs text-slate-500';
+        p2.textContent = 'Try simpler terms like "pdf", "json", "contrast", "age", "unit", "qrcode", or browse all 10 categories.';
+        const browse = document.createElement('a');
+        browse.href = '/categories/';
+        browse.className = 'mt-3 inline-block text-xs font-semibold text-sky-700 underline';
+        browse.textContent = 'Browse all 100 tools →';
+        empty.append(p1, p2, browse);
+        resultsBox.appendChild(empty);
+        (window as unknown as { dtbTrack?: (e: string, d: Record<string, unknown>) => void }).dtbTrack?.('search_zero_results', {
+          query_length: cleaned.length,
+        });
+      } else {
+        currentMatches.forEach((m, idx) => {
+          const link = document.createElement('a');
+          link.href = `/tools/${m.slug}/`;
+          link.id = `dtb-search-opt-${idx}`;
+          link.setAttribute('role', 'option');
+          link.setAttribute('aria-selected', String(idx === activeIdx));
+          link.className = `flex items-start justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${
+            idx === activeIdx ? 'bg-sky-50 text-sky-950' : 'hover:bg-slate-50'
+          }`;
+
+          const left = document.createElement('div');
+          const title = document.createElement('p');
+          title.className = 'text-sm font-semibold text-slate-900';
+          title.textContent = m.name;
+          const desc = document.createElement('p');
+          desc.className = 'text-xs text-slate-600 line-clamp-1';
+          desc.textContent = m.shortDescription;
+          left.append(title, desc);
+
+          const badge = document.createElement('span');
+          badge.className = 'shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600';
+          badge.textContent = m.category;
+
+          link.append(left, badge);
+          resultsBox.appendChild(link);
+        });
+      }
+
+      resultsBox.classList.remove('hidden');
+      searchInput.setAttribute('aria-expanded', 'true');
+    }
+
+    function updateHighlight() {
+      const options = resultsBox.querySelectorAll('[role="option"]');
+      options.forEach((el, idx) => {
+        const selected = idx === activeIdx;
+        el.setAttribute('aria-selected', String(selected));
+        el.classList.toggle('bg-sky-50', selected);
+        if (selected) {
+          el.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
+
+    searchInput.addEventListener('input', () => renderResults(searchInput.value));
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && currentMatches.length > 0) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentMatches.length;
+        updateHighlight();
+      } else if (e.key === 'ArrowUp' && currentMatches.length > 0) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + currentMatches.length) % currentMatches.length;
+        updateHighlight();
+      } else if (e.key === 'Enter' && activeIdx >= 0 && currentMatches[activeIdx]) {
+        e.preventDefault();
+        window.location.href = `/tools/${currentMatches[activeIdx].slug}/`;
+      } else if (e.key === 'Escape') {
+        resultsBox.classList.add('hidden');
+        searchInput.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      searchInput.value = '';
+      renderResults('');
+      searchInput.focus();
+    });
+
+    document.querySelectorAll('[data-search-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = btn.getAttribute('data-search-preset') || '';
+        searchInput.value = q;
+        renderResults(q);
+        searchInput.focus();
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('tool-search')?.contains(e.target as Node)) {
+        resultsBox.classList.add('hidden');
+        searchInput.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (
+        e.key === '/' &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement?.tagName || '').toUpperCase())
+      ) {
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
+</script>

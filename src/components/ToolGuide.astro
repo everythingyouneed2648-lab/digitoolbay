@@ -1,0 +1,85 @@
+---
+import type { ToolGuide } from '../data/guides';
+import { SITE } from '../data/site';
+
+interface Props {
+  guide: ToolGuide;
+  toolName: string;
+}
+
+const { guide, toolName } = Astro.props;
+---
+
+<article class="mt-12 dtb-card p-6 sm:p-8 dtb-prose" aria-labelledby="guide-heading">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 text-xs text-slate-500">
+    <span>By <a href="/legal/editorial-policy/" class="font-semibold text-slate-700 hover:underline">{SITE.editorialName}</a></span>
+    <span>Published &amp; verified: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></span>
+  </div>
+
+  <h2 id="guide-heading" class="!mt-5">About {toolName}: Guide &amp; Practical Notes</h2>
+  <p>{guide.intro}</p>
+  <p>{guide.whatItDoes}</p>
+
+  <h3>How to Use {toolName} Step by Step</h3>
+  <ol>
+    {guide.steps.map((step) => (
+      <li>{step}</li>
+    ))}
+  </ol>
+
+  <div class="my-6 rounded-xl border border-sky-200 bg-sky-50/70 p-5">
+    <p class="!mb-1 text-xs font-bold uppercase tracking-wider text-sky-800">Worked Example</p>
+    <p class="!mb-2 font-semibold text-slate-900">{guide.workedExample.scenario}</p>
+    <p class="!mb-1 text-sm text-slate-700"><strong>Inputs:</strong> <code>{guide.workedExample.inputs}</code></p>
+    <p class="!mb-2 text-sm text-slate-700"><strong>Result:</strong> <code>{guide.workedExample.output}</code></p>
+    <p class="!mb-0 text-sm text-slate-600">{guide.workedExample.explanation}</p>
+  </div>
+
+  <h3>{guide.methodHeading}</h3>
+  <p>{guide.methodDetail}</p>
+  {guide.formulaCode && (
+    <pre><code>{guide.formulaCode}</code></pre>
+  )}
+
+  <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+    <div>
+      <h3 class="!mt-2">Common Real-World Uses</h3>
+      <ul>
+        {guide.useCases.map((u) => (
+          <li>{u}</li>
+        ))}
+      </ul>
+    </div>
+    <div>
+      <h3 class="!mt-2">Common Mistakes to Avoid</h3>
+      <ul>
+        {guide.commonMistakes.map((m) => (
+          <li>{m}</li>
+        ))}
+      </ul>
+    </div>
+  </div>
+
+  <h3>Supported Formats, Scope &amp; Limitations</h3>
+  <p>{guide.limitsNote}</p>
+
+  <h3>Privacy &amp; Local Processing</h3>
+  <p>{guide.privacyNote}</p>
+
+  <h3>Frequently Asked Questions</h3>
+  <div class="space-y-2.5 not-prose mt-3">
+    {guide.faqs.map((faq) => (
+      <details class="group rounded-xl border border-slate-200 bg-slate-50/70 p-4 open:bg-white">
+        <summary class="flex cursor-pointer items-center justify-between gap-3 font-semibold text-slate-900 list-none">
+          <span>{faq.question}</span>
+          <span aria-hidden="true" class="text-slate-400 transition-transform group-open:rotate-45 text-lg leading-none">+</span>
+        </summary>
+        <p class="mt-2.5 text-sm text-slate-600 leading-relaxed">{faq.answer}</p>
+      </details>
+    ))}
+  </div>
+
+  <p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700">
+    {guide.nextStep}
+  </p>
+</article>

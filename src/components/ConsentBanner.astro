@@ -1,0 +1,93 @@
+---
+import { SITE } from '../data/site';
+---
+
+<div
+  id="consent-banner"
+  class="fixed inset-x-0 bottom-0 z-50 hidden border-t border-slate-200 bg-white/95 p-4 shadow-2xl backdrop-blur no-print"
+  role="dialog"
+  aria-modal="false"
+  aria-labelledby="consent-banner-title"
+>
+  <div class="mx-auto flex max-w-6xl flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <div class="max-w-3xl text-sm text-slate-700">
+      <p id="consent-banner-title" class="font-semibold text-slate-900">
+        Your Privacy &amp; Cookie Choices
+      </p>
+      <p class="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
+        {SITE.brandName} runs tools locally in your browser so your files and sensitive inputs stay on your device. Essential storage remembers your cookie preference. Optional analytics and future advertising scripts load only if you consent.{' '}
+        <a href="/legal/privacy-policy/" class="font-medium text-sky-700 underline underline-offset-2 hover:text-sky-900">Read Privacy Policy</a>.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <button type="button" id="consent-essential-btn" class="dtb-btn dtb-btn-secondary text-xs sm:text-sm">
+        Essential Only
+      </button>
+      <button type="button" id="consent-accept-btn" class="dtb-btn dtb-btn-primary text-xs sm:text-sm">
+        Accept Optional Analytics
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'dtb_consent_v1';
+
+  interface ConsentState {
+    essential: true;
+    analytics: boolean;
+    ads: boolean;
+    updatedAt: string;
+  }
+
+  function readConsent(): ConsentState | null {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.analytics === 'boolean') return parsed as ConsentState;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveConsent(analytics: boolean, ads: boolean) {
+    const state: ConsentState = {
+      essential: true,
+      analytics,
+      ads,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage failures in private browsing modes
+    }
+    (window as unknown as Record<string, unknown>).__dtbConsent = state;
+    window.dispatchEvent(new CustomEvent('dtb:consent-updated', { detail: state }));
+  }
+
+  const banner = document.getElementById('consent-banner');
+  const existing = readConsent();
+  if (existing) {
+    (window as unknown as Record<string, unknown>).__dtbConsent = existing;
+  } else if (banner) {
+    banner.classList.remove('hidden');
+  }
+
+  document.getElementById('consent-essential-btn')?.addEventListener('click', () => {
+    saveConsent(false, false);
+    banner?.classList.add('hidden');
+  });
+
+  document.getElementById('consent-accept-btn')?.addEventListener('click', () => {
+    saveConsent(true, true);
+    banner?.classList.add('hidden');
+  });
+
+  document.getElementById('open-consent-prefs')?.addEventListener('click', () => {
+    banner?.classList.remove('hidden');
+    document.getElementById('consent-essential-btn')?.focus();
+  });
+</script>

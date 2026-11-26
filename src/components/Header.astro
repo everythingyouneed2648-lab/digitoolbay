@@ -1,0 +1,106 @@
+---
+import { CATEGORIES } from '../data/categories';
+---
+
+<header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 no-print">
+  <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <a href="/" class="flex items-center gap-2.5 shrink-0" aria-label="DigiToolBay Home">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="h-9 w-9" aria-hidden="true">
+        <defs>
+          <linearGradient id="hdr-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0F172A" />
+            <stop offset="100%" stop-color="#1E293B" />
+          </linearGradient>
+          <linearGradient id="hdr-acc" x1="16" y1="16" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38BDF8" />
+            <stop offset="100%" stop-color="#0284C7" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#hdr-bg)" />
+        <path d="M18 18h14c9.389 0 16 6.268 16 14s-6.611 14-16 14H18V18z" fill="none" stroke="url(#hdr-acc)" stroke-width="6" stroke-linejoin="round" />
+        <rect x="25" y="26" width="12" height="12" rx="3" fill="#38BDF8" />
+        <circle cx="46" cy="18" r="4" fill="#34D399" />
+      </svg>
+      <span class="text-xl font-extrabold tracking-tight text-slate-900">
+        DigiTool<span class="text-sky-600">Bay</span>
+      </span>
+    </a>
+
+    <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-700">
+      <a href="/categories/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">All 100 Tools</a>
+      <a href="/categories/calculators/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Calculators</a>
+      <a href="/categories/text-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Text</a>
+      <a href="/categories/developer-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Developer</a>
+      <a href="/categories/image-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Images</a>
+      <a href="/categories/pdf-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">PDF</a>
+      <a href="/blog/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Guides</a>
+      <a href="/about/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">About</a>
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <a
+        href="/#tool-search"
+        class="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-sky-500 hover:bg-white hover:text-slate-900"
+      >
+        <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <span class="hidden sm:inline">Search Tools</span>
+        <kbd class="hidden md:inline-block rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">/</kbd>
+      </a>
+
+      <button
+        id="mobile-menu-toggle"
+        type="button"
+        class="lg:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        aria-expanded="false"
+        aria-controls="mobile-nav-drawer"
+        aria-label="Toggle navigation menu"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-nav-drawer" class="hidden border-t border-slate-200 bg-white lg:hidden">
+    <div class="mx-auto max-w-7xl px-4 py-4 space-y-3">
+      <div class="grid grid-cols-2 gap-2 text-sm">
+        <a href="/categories/" class="rounded-lg bg-slate-900 px-3 py-2.5 text-center font-semibold text-white">All 100 Tools</a>
+        <a href="/blog/" class="rounded-lg border border-slate-300 px-3 py-2.5 text-center font-semibold text-slate-800">Guides & Blog</a>
+      </div>
+      <div class="pt-1">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Categories</p>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm">
+          {CATEGORIES.map((cat) => (
+            <li>
+              <a href={`/categories/${cat.slug}/`} class="block rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 hover:text-slate-900">
+                {cat.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div class="flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-sm text-slate-600">
+        <a href="/about/" class="hover:text-slate-900">About</a>
+        <a href="/contact/" class="hover:text-slate-900">Contact</a>
+        <a href="/legal/privacy-policy/" class="hover:text-slate-900">Privacy</a>
+        <a href="/legal/terms-of-service/" class="hover:text-slate-900">Terms</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  const toggleBtn = document.getElementById('mobile-menu-toggle');
+  const drawer = document.getElementById('mobile-nav-drawer');
+  if (toggleBtn && drawer) {
+    toggleBtn.addEventListener('click', () => {
+      const expanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+      toggleBtn.setAttribute('aria-expanded', String(!expanded));
+      drawer.classList.toggle('hidden', expanded);
+    });
+  }
+</script>

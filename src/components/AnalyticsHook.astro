@@ -1,0 +1,67 @@
+---
+import { SITE } from '../data/site';
+---
+
+<script
+  define:vars={{
+    ga4Id: SITE.ga4MeasurementId,
+    cfToken: SITE.cfAnalyticsToken,
+  }}
+>
+  (function () {
+    const ALLOWED_KEYS = new Set(['tool_slug', 'category', 'action', 'format', 'query_length']);
+    let gaLoaded = false;
+
+    function sanitizePayload(detail) {
+      if (!detail || typeof detail !== 'object') return {};
+      const out = {};
+      for (const key of Object.keys(detail)) {
+        if (ALLOWED_KEYS.has(key)) {
+          out[key] = String(detail[key]).slice(0, 80);
+        }
+      }
+      return out;
+    }
+
+    function hasAnalyticsConsent() {
+      const c = window.__dtbConsent;
+      return Boolean(c && c.analytics === true);
+    }
+
+    function bootAnalyticsScripts() {
+      if (gaLoaded || !hasAnalyticsConsent()) return;
+      gaLoaded = true;
+
+      if (ga4Id) {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () {
+          window.dataLayer.push(arguments);
+        };
+        window.gtag('js', new Date());
+        window.gtag('config', ga4Id, { anonymize_ip: true });
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ga4Id);
+        document.head.appendChild(s);
+      }
+
+      if (cfToken) {
+        const cf = document.createElement('script');
+        cf.defer = true;
+        cf.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        cf.setAttribute('data-cf-beacon', JSON.stringify({ token: cfToken }));
+        document.head.appendChild(cf);
+      }
+    }
+
+    window.dtbTrack = function (eventName, detail) {
+      const clean = sanitizePayload(detail);
+      if (hasAnalyticsConsent() && typeof window.gtag === 'function') {
+        window.gtag('event', String(eventName).slice(0, 40), clean);
+      }
+    };
+
+    window.addEventListener('dtb:consent-updated', bootAnalyticsScripts);
+    bootAnalyticsScripts();
+  })();
+</script>

@@ -1,0 +1,36 @@
+---
+import { SITE } from '../data/site';
+
+interface Props {
+  slotId?: string;
+  label?: string;
+  minHeight?: string;
+}
+
+const {
+  slotId = '',
+  label = 'Advertisement',
+  minHeight = 'min-h-[100px]',
+} = Astro.props;
+
+const isReady = SITE.adsenseEnabled && Boolean(SITE.adsenseClient) && Boolean(slotId);
+---
+
+{isReady && (
+  <aside
+    aria-label={label}
+    class={`my-6 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center no-print ${minHeight}`}
+  >
+    <p class="mb-2 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+      {label}
+    </p>
+    <ins
+      class="adsbygoogle block"
+      style="display:block"
+      data-ad-client={SITE.adsenseClient}
+      data-ad-slot={slotId}
+      data-ad-format="auto"
+      data-full-width-responsive="true"
+    ></ins>
+  </aside>
+)}
