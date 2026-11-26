@@ -5,10 +5,10 @@
 ---
 
 ## Days 1–14: Deployment, Indexing & Telemetry Verification
-- Complete GitHub push (`WantedPanda/digitoolbay`), Cloudflare Pages production build, BigRock/Cloudflare DNS cutover, HTTPS verification, and `www.digitoolbay.com -> https://digitoolbay.com` permanent redirect.
-- Verify domain ownership in Google Search Console via DNS TXT record and submit `https://digitoolbay.com/sitemap-index.xml`.
-- Configure privacy-safe Cloudflare Web Analytics (and/or consented GA4 measurement ID) to observe real tool usage, zero-result searches, and device breakdowns.
-- Run Google Rich Results Test and PageSpeed Insights on representative homepage, category, and tool URLs using live production URLs.
+- **[Done]** GitHub repository (`everythingyouneed2648-lab/digitoolbay`), Cloudflare Pages auto-deploy (`digitoolbay`), BigRock/Cloudflare DNS cutover (`sydney.ns.cloudflare.com`, `todd.ns.cloudflare.com`), **Full (strict)** HTTPS verification, and `www.digitoolbay.com -> https://digitoolbay.com` `301` permanent redirect completed and verified live.
+- **[Done]** Verified `sc-domain:digitoolbay.com` domain ownership in Google Search Console via Cloudflare DNS TXT and submitted `https://digitoolbay.com/sitemap-index.xml` (`Success`).
+- Configure privacy-safe Cloudflare Web Analytics (`PUBLIC_CF_ANALYTICS_TOKEN`) and/or consented GA4 (`PUBLIC_GA4_MEASUREMENT_ID`) in Cloudflare Pages environment variables to observe real tool usage, zero-result searches, and device breakdowns.
+- Run Google Rich Results Test and PageSpeed Insights on representative homepage, category, and tool URLs using live `https://digitoolbay.com` production URLs, and monitor initial Search Console indexing progression.
 
 ## Days 15–45: Search Console Monitoring & Early Optimization
 - Review Search Console Index Coverage and fix any crawl/canonical anomalies immediately.

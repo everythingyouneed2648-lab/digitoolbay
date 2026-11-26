@@ -22,9 +22,9 @@
 
 ---
 
-## 2. Deployment, DNS & Platform Status (Genuine External Access Requirements)
+## 2. Deployment, DNS & Post-Launch Verification Status
 
-- **GitHub Repository Creation & Push:** `gh auth status` shows no active CLI login. Creating and pushing to `https://github.com/WantedPanda/digitoolbay` requires interactive user sign-in via `gh auth login` or GitHub Desktop.
-- **Cloudflare Pages & DNS Cutover:** `wrangler whoami` shows no active Cloudflare session, and `digitoolbay.com` currently uses BigRock nameservers (`dns1.bigrock.in`–`dns4.bigrock.in`) with no A/AAAA/CNAME records. Connecting Cloudflare Pages, configuring `www` → apex permanent redirects, and updating DNS/nameservers require user authorization in Cloudflare and BigRock.
-- **Google AdSense & Certified CMP:** Ad slots (`src/components/AdSlot.astro`) remain disabled (`PUBLIC_ADSENSE_ENABLED=false`) until the live site is submitted to Google, approved by Google, and paired with a Google-certified IAB TCF CMP (e.g., Google Privacy & Messaging) for EEA/UK/Switzerland visitors.
-- **Google Search Console & Analytics:** Property verification (`digitoolbay.com`), XML sitemap submission, and live CrUX/field Core Web Vitals tracking require Google account verification after DNS goes live.
+- **DNS & `www` Edge Redirect Behavior:** `digitoolbay.com` is Active with SSL on Cloudflare Pages and resolves globally via `sydney.ns.cloudflare.com` and `todd.ns.cloudflare.com`. Some regional ISP DNS caches may hold stale negative NXDOMAIN entries briefly until prior TTLs expire (`www.digitoolbay.com` resolved cleanly on `1.1.1.1`/`8.8.8.8` and Cloudflare edge with `301` redirect to `https://digitoolbay.com`, while Cloudflare Pages Custom Domains lists `www.digitoolbay.com` under HTTP `Verifying` because the zone's `Redirect www to apex` rule intercepts `www` requests at the edge under Universal SSL).
+- **Google Indexing & Rankings:** Ownership verification for `sc-domain:digitoolbay.com` and sitemap submission (`https://digitoolbay.com/sitemap-index.xml`, status `Success`) are complete, but Google indexing (`Discovered - currently not indexed`) and organic rankings depend on Googlebot crawling and Google's independent evaluation over time.
+- **Google AdSense & Certified CMP:** Ad slots (`src/components/AdSlot.astro`) remain disabled (`PUBLIC_ADSENSE_ENABLED=false`) until the live site accumulates crawl/content evaluation, passes Google AdSense approval, and enables a Google-certified IAB TCF CMP (e.g., Google Privacy & Messaging) for EEA/UK/Switzerland visitors.
+- **Analytics Telemetry (`PUBLIC_GA4_MEASUREMENT_ID` / `PUBLIC_CF_ANALYTICS_TOKEN`):** Analytics hooks are built and consent-gated, with measurement tokens unset until configured for live production traffic monitoring.
