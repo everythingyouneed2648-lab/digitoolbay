@@ -1,0 +1,11 @@
+# Cloudflare Pages static path redirects
+# Note: Host-level www.digitoolbay.com -> https://digitoolbay.com 301 redirect
+# is configured via Cloudflare Bulk Redirects / Single Redirect Rules in DNS/Zone settings.
+/home / 301
+/tools /categories/ 301
+/legal/privacy /legal/privacy-policy/ 301
+/legal/terms /legal/terms-of-service/ 301
+/privacy-policy /legal/privacy-policy/ 301
+/terms-of-service /legal/terms-of-service/ 301
+/about /about/ 301
+/contact /contact/ 301

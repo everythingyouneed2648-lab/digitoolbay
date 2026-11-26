@@ -1,0 +1,41 @@
+{
+  "name": "digitoolbay",
+  "version": "1.0.0",
+  "description": "DigiToolBay — Smart Online Tools for Everyday Work. 100 fast, privacy-first browser-side utilities built with Astro and TypeScript.",
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/sync-assets.mjs",
+    "dev": "astro dev",
+    "prebuild": "node scripts/sync-assets.mjs",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "pretest": "node scripts/sync-assets.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "qa": "npm run test && npm run build"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.13",
+    "diff": "^9.0.0",
+    "fast-xml-parser": "^5.12.1",
+    "js-yaml": "^5.5.0",
+    "jsbarcode": "^3.12.3",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
+    "tailwindcss": "^4.3.5",
+    "terser": "^5.51.4"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.8",
+    "@playwright/test": "^1.65.1",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.168.0"
+  }
+}

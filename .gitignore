@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Astro build output & cache
+dist/
+.astro/
+
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Test outputs
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Cloudflare Wrangler local cache
+.wrangler/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

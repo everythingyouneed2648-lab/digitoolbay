@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" width="280" height="64" role="img" aria-label="DigiToolBay logo">
+  <defs>
+    <linearGradient id="dtb-logo-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="dtb-logo-accent" x1="16" y1="16" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#dtb-logo-bg)"/>
+  <path d="M18 18h14c9.389 0 16 6.268 16 14s-6.611 14-16 14H18V18z" fill="none" stroke="url(#dtb-logo-accent)" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="25" y="26" width="12" height="12" rx="3" fill="#38BDF8"/>
+  <circle cx="46" cy="18" r="4" fill="#34D399"/>
+  <text x="74" y="39" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.03em" fill="#0F172A">DigiTool<tspan fill="#0284C7">Bay</tspan></text>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="DigiToolBay mark">
+  <defs>
+    <linearGradient id="dtb-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="dtb-accent" x1="16" y1="16" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#dtb-bg)"/>
+  <path d="M18 18h14c9.389 0 16 6.268 16 14s-6.611 14-16 14H18V18z" fill="none" stroke="url(#dtb-accent)" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="25" y="26" width="12" height="12" rx="3" fill="#38BDF8"/>
+  <circle cx="46" cy="18" r="4" fill="#34D399"/>
+</svg>
