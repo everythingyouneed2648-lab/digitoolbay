@@ -1,0 +1,70 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title="Privacy Policy & Cookie Choices | DigiToolBay"
+  description="How DigiToolBay handles local browser tool execution, essential consent preferences, optional analytics, and future Google AdSense advertising disclosures."
+  canonicalPath="/legal/privacy-policy/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Privacy Policy' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">Privacy Policy</h1>
+      <p class="text-sm text-slate-500">Effective Date: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></p>
+
+      <p>
+        {SITE.brandName} (<a href={SITE.siteUrl}>{SITE.siteUrl}</a>) is built to prioritize user privacy. This Privacy Policy explains accurately how tools operate, what browser storage or cookies may be used, and how optional analytics and future advertising partners are managed across global jurisdictions including the United States, United Kingdom, European Economic Area (EEA), Switzerland, India, Canada, and Australia.
+      </p>
+
+      <h2>1. Client-Side Tool Execution (Zero Server File Storage)</h2>
+      <p>
+        All 100 utilities on {SITE.brandName} execute directly inside your local web browser using native Web APIs (such as JavaScript math, HTML5 Canvas, FileReader, Web Crypto `SubtleCrypto` / `getRandomValues`, `pdf-lib`, and a same-origin `pdfjs-dist` Web Worker).
+      </p>
+      <ul>
+        <li>Uploaded images, PDF documents, and CSV files remain strictly in your device’s browser memory and are not transmitted to DigiToolBay servers.</li>
+        <li>Passwords entered into the Password Strength Checker, passphrases in Text Encryption &amp; Decryption, JWT payloads, and raw text inputs are never logged or transmitted by DigiToolBay analytics.</li>
+      </ul>
+
+      <h2>2. Consent Management &amp; Browser Storage</h2>
+      <p>
+        When you select a preference in our Cookie &amp; Consent banner, your browser stores a minimal local preference record (`dtb_consent_v1`) in `localStorage` so your choice persists across visits. You may change or withdraw consent at any time using the <strong>Cookie &amp; Consent Settings</strong> link in our footer.
+      </p>
+
+      <h2>3. Optional Analytics</h2>
+      <p>
+        If analytics (such as Google Analytics 4 or Cloudflare Web Analytics) are enabled and you opt in via the consent banner, only aggregate non-PII usage metrics (such as page views, tool category, button click type, or anonymized search length) are recorded. Sensitive tool inputs, file contents, passwords, and encryption keys are strictly excluded.
+      </p>
+
+      <h2>4. Advertising &amp; Google AdSense Disclosure</h2>
+      <p>
+        {SITE.brandName} is structured to support Google AdSense once officially reviewed and approved. Currently, no third-party ad network scripts load until an approved publisher configuration is enabled. When Google AdSense is active:
+      </p>
+      <ul>
+        <li>Third-party vendors, including Google, use cookies or local identifiers to serve ads based on a user’s prior visits to this website or other websites.</li>
+        <li>Google’s use of advertising cookies enables it and its partners to serve ads to visitors based on their visits to {SITE.brandName} and/or other sites on the Internet.</li>
+        <li>Visitors may opt out of personalized advertising by visiting <a href="https://myadcenter.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings / My Ad Center</a> or <a href="https://optout.aboutads.info/" target="_blank" rel="noopener noreferrer">aboutads.info</a>.</li>
+        <li>To understand how Google uses information from sites that use its services, visit <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">How Google uses information from sites or apps that use our services</a>.</li>
+      </ul>
+
+      <h2>5. EEA, UK, Switzerland &amp; Regional Privacy Rights</h2>
+      <p>
+        Before serving personalized Google ads to visitors in the European Economic Area (EEA), the United Kingdom, or Switzerland, {SITE.brandName} must activate a Google-certified Consent Management Platform (CMP) integrated with the IAB Transparency and Consent Framework (TCF) (such as Google’s Privacy &amp; Messaging tool).
+      </p>
+      <p>
+        Depending on your jurisdiction (GDPR/UK-GDPR, California CCPA/CPRA, India’s Digital Personal Data Protection framework, or similar laws), you may have rights to access, correct, delete, or restrict personal data processing. Because DigiToolBay does not require user accounts or store submitted tool files, we hold minimal personal data beyond direct emails you send to <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+      </p>
+      <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <strong>Note:</strong> This policy reflects our real technical practices as of launch; jurisdiction-specific legal review by qualified counsel is recommended before activating regional commercial advertising or personalized tracking.
+      </p>
+
+      <h2>6. Contact Information</h2>
+      <p>
+        For privacy requests or questions, email <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+      </p>
+    </article>
+  </div>
+</BaseLayout>

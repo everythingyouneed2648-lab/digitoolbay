@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../data/site';
+---
+
+<BaseLayout
+  title="About DigiToolBay — Our Privacy-First Browser Tools Mission"
+  description="Learn how DigiToolBay builds 100 fast, accessible, browser-first online utilities across math, writing, development, images, PDFs, SEO, and security."
+  canonicalPath="/about/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'About Us' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">About {SITE.brandName}</h1>
+      <p>
+        <strong>{SITE.brandName}</strong> ({SITE.tagline}) is an independent online utility platform designed to make everyday calculations, file conversions, text cleanup, developer debugging, and security diagnostics fast, transparent, and private.
+      </p>
+
+      <h2>Why We Built DigiToolBay</h2>
+      <p>
+        Too many simple online utilities bury basic functionality behind account sign-ups, daily conversion paywalls, misleading "Download" buttons, or slow remote server upload queues. We designed DigiToolBay around three straightforward commitments:
+      </p>
+      <ul>
+        <li><strong>Client-Side Execution First:</strong> Image tools, PDF workflows (`pdf-lib` &amp; `pdfjs-dist`), cryptographic random/encryption tools (`window.crypto`), and text/code formatters execute right inside your browser wherever technically practical.</li>
+        <li><strong>Educational Transparency:</strong> Every single tool page includes an original practical guide explaining formulas, assumptions, supported formats, common errors, and honest limitations—never generic filler text.</li>
+        <li><strong>Clean, Accessible Engineering:</strong> Built statically for low latency and zero unnecessary tracking bloat across mobile and desktop screens.</li>
+      </ul>
+
+      <h2>How DigiToolBay Is Sustained</h2>
+      <p>
+        All 100 tools are free to use without registration. Long-term hosting and maintenance are designed to be supported via clearly separated, policy-compliant display advertising (once approved) and transparently disclosed optional affiliate resources—never by selling private user inputs or charging per-file fees for basic tools.
+      </p>
+
+      <h2>Contact &amp; Feedback</h2>
+      <p>
+        Spotted a calculation bug, edge case, or accessibility issue? Visit our <a href="/contact/">Contact page</a> or email <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+      </p>
+    </article>
+  </div>
+</BaseLayout>

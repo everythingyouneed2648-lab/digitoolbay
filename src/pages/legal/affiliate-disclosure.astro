@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title="Affiliate Disclosure | DigiToolBay"
+  description="Transparency disclosure regarding optional affiliate partnerships and sponsored links on DigiToolBay."
+  canonicalPath="/legal/affiliate-disclosure/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Affiliate Disclosure' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">Affiliate Disclosure</h1>
+      <p class="text-sm text-slate-500">Last Updated: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></p>
+
+      <p>
+        {SITE.brandName} provides all 100 online tools free without mandatory registration. To help sustain ongoing hosting, testing, and maintenance costs, {SITE.brandName} may include clearly labeled affiliate recommendations for genuinely relevant software, hosting, developer, productivity, or design services when active partnerships are configured.
+      </p>
+
+      <h2>How Affiliate Links Work</h2>
+      <ul>
+        <li>If you click an enabled affiliate link and sign up or make a qualifying purchase, {SITE.brandName} may earn a commission at no extra cost to you.</li>
+        <li>All affiliate links are explicitly labeled on the page and marked with `rel="sponsored noopener noreferrer"` attributes in accordance with search engine guidelines.</li>
+        <li>Affiliate relationships never alter calculator math, conversion formulas, or our technical tool recommendations.</li>
+        <li>We do not fabricate discounts, unverified claims, or fake customer reviews for any product.</li>
+      </ul>
+
+      <p>
+        Questions about partner links? Contact <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+      </p>
+    </article>
+  </div>
+</BaseLayout>

@@ -1,0 +1,33 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title="Editorial Policy & Fact-Checking Standards | DigiToolBay"
+  description="How DigiToolBay researches, writes, verifies, and updates its 100 tool guides and technical articles."
+  canonicalPath="/legal/editorial-policy/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Editorial Policy' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">Editorial Policy</h1>
+      <p class="text-sm text-slate-500">Last Updated: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></p>
+
+      <p>
+        Every tool page and guide published by the <strong>{SITE.editorialName}</strong> aims to give visitors accurate, concise, immediately actionable explanations paired directly with working software.
+      </p>
+
+      <h2>Core Editorial Standards</h2>
+      <ul>
+        <li><strong>Tool-Aligned Accuracy:</strong> Every guide describes the exact buttons, formulas, Web APIs, supported file types, and genuine limitations of the implemented tool on that page.</li>
+        <li><strong>Official Specifications First:</strong> Technical references rely on primary standards and documentation—including RFC specifications (JSON RFC 8259, CSV RFC 4180, JWT RFC 7519, Robots Exclusion Protocol RFC 9309), W3C/WCAG accessibility standards, Web Crypto API specifications, and Google Search &amp; AdSense official documentation.</li>
+        <li><strong>No Fabricated Evidence:</strong> We never publish invented usage counters, fabricated expert credentials, fake testimonials, or unverified search-volume claims.</li>
+        <li><strong>Clear Non-Advisory Boundaries:</strong> Financial, tax, security, and SEO guides clearly state assumptions and advise professional or official verification where appropriate.</li>
+        <li><strong>Corrections &amp; Updates:</strong> Publication dates reflect actual release and verification dates. Report inaccuracies anytime via <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.</li>
+      </ul>
+    </article>
+  </div>
+</BaseLayout>

@@ -1,0 +1,84 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { CATEGORIES } from '../../data/categories';
+import type { CategoryMeta } from '../../data/categories';
+import { getToolsByCategory } from '../../data/tools';
+import { SITE } from '../../data/site';
+
+export function getStaticPaths() {
+  return CATEGORIES.map((category) => ({
+    params: { slug: category.slug },
+    props: { category },
+  }));
+}
+
+interface Props {
+  category: CategoryMeta;
+}
+
+const { category } = Astro.props;
+const tools = getToolsByCategory(category.slug);
+const canonicalPath = `/categories/${category.slug}/`;
+const otherCategories = CATEGORIES.filter((c) => c.slug !== category.slug);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE.siteUrl}/` },
+    { '@type': 'ListItem', position: 2, name: 'Categories', item: `${SITE.siteUrl}/categories/` },
+    { '@type': 'ListItem', position: 3, name: category.name, item: `${SITE.siteUrl}${canonicalPath}` },
+  ],
+};
+---
+
+<BaseLayout
+  title={category.seoTitle}
+  description={category.seoDescription}
+  canonicalPath={canonicalPath}
+  jsonLd={jsonLd}
+>
+  <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: 'Categories', href: '/categories/' },
+        { label: category.name },
+      ]}
+    />
+
+    <header class="max-w-3xl">
+      <span class={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold ${category.badgeClass}`}>
+        {tools.length} Browser Tools
+      </span>
+      <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
+        {category.name}
+      </h1>
+      <p class="mt-2.5 text-base text-slate-600 leading-relaxed">
+        {category.introParagraph}
+      </p>
+    </header>
+
+    <section aria-label={`${category.name} tools`} class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {tools.map((tool) => (
+        <ToolCard tool={tool} showCategory={false} />
+      ))}
+    </section>
+
+    <section aria-label="Explore other categories" class="mt-14 border-t border-slate-200 pt-10">
+      <h2 class="text-lg font-bold text-slate-900">Explore Other Tool Categories</h2>
+      <div class="mt-4 flex flex-wrap gap-2">
+        {otherCategories.map((c) => (
+          <a
+            href={`/categories/${c.slug}/`}
+            class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:border-sky-400 hover:text-sky-700"
+          >
+            {c.name}
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</BaseLayout>

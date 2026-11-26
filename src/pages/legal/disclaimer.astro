@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title="Disclaimer | DigiToolBay"
+  description="Important accuracy, financial, legal, security, and SEO disclaimers for DigiToolBay online utilities."
+  canonicalPath="/legal/disclaimer/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Disclaimer' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">Disclaimer</h1>
+      <p class="text-sm text-slate-500">Last Updated: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></p>
+
+      <p>
+        All calculators, converters, generators, code tools, and educational guides on {SITE.brandName} are offered strictly for general informational and productivity assistance.
+      </p>
+
+      <h2>1. Not Financial, Tax, or Legal Advice</h2>
+      <ul>
+        <li><strong>Financial &amp; Salary Tools:</strong> Outputs from our EMI Calculator, Compound Interest Calculator, Discount Calculator, and Percentage-Based Salary Calculator are mathematical estimates based on stated assumptions. They do not model lender fees, tax brackets, or inflation and do not constitute personalized financial, investment, or tax advice.</li>
+        <li><strong>Invoice Generator:</strong> Generates a customizable generic invoice template. Verify VAT, GST, IRS, or local statutory invoicing rules with a qualified professional before formal tax filing.</li>
+      </ul>
+
+      <h2>2. Security &amp; Cryptography Tools</h2>
+      <ul>
+        <li><strong>JWT Decoder:</strong> Inspecting a token locally decodes Base64URL JSON only—it does <strong>not</strong> verify cryptographic signatures or establish authenticity.</li>
+        <li><strong>Text Encryption &amp; Password Tools:</strong> Built on standard browser Web Crypto APIs, but have not undergone an independent third-party security audit. Do not rely on unverified web utilities for life-safety or high-risk regulated secrets.</li>
+      </ul>
+
+      <h2>3. SEO Tools &amp; Search Engine Behavior</h2>
+      <p>
+        SERP snippet previews, robots.txt syntax, XML sitemaps, and Schema.org JSON-LD builders follow published specifications as drafting aids. They do not guarantee Google indexing, rich snippets, or search rankings.
+      </p>
+
+      <h2>4. Limitation of Liability</h2>
+      <p>
+        To the fullest extent permitted by applicable law, {SITE.brandName} shall not be liable for indirect, incidental, or consequential damages resulting from reliance on any tool calculation, conversion, or guide. Always keep backups of critical original files before editing.
+      </p>
+    </article>
+  </div>
+</BaseLayout>

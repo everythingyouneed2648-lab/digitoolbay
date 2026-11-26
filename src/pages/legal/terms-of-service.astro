@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { SITE } from '../../data/site';
+---
+
+<BaseLayout
+  title="Terms of Service | DigiToolBay"
+  description="Terms governing access and acceptable use of DigiToolBay's 100 free browser-side utilities and educational guides."
+  canonicalPath="/legal/terms-of-service/"
+>
+  <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Terms of Service' }]} />
+
+    <article class="dtb-card p-6 sm:p-8 dtb-prose">
+      <h1 class="text-3xl font-extrabold text-slate-900">Terms of Service</h1>
+      <p class="text-sm text-slate-500">Effective Date: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></p>
+
+      <p>
+        By accessing or using {SITE.brandName} (<a href={SITE.siteUrl}>{SITE.siteUrl}</a>), you agree to these Terms of Service. If you do not agree, please discontinue use of the website.
+      </p>
+
+      <h2>1. Permitted Use</h2>
+      <p>
+        You may use {SITE.brandName} tools and guides for lawful personal, educational, and commercial workflows. You agree not to automate abusive traffic, attempt to disrupt site availability, scrape pages unlawfully, or use any utility for unlawful or harmful activities.
+      </p>
+
+      <h2>2. Client-Side Outputs &amp; User Responsibility</h2>
+      <p>
+        Because tools process data inside your own browser, you remain solely responsible for verifying outputs, maintaining backups of original PDFs/images/files, and ensuring generated invoices, robots.txt directives, sitemaps, barcodes, or encrypted strings comply with applicable laws and technical requirements.
+      </p>
+
+      <h2>3. Intellectual Property</h2>
+      <p>
+        Original site design, brand assets, tool interfaces, and educational guides published on {SITE.brandName} belong to {SITE.brandName} unless otherwise noted for open-source dependencies. Outputs you generate from your own data remain yours.
+      </p>
+
+      <h2>4. "As-Is" Service Provision</h2>
+      <p>
+        All tools and guides are provided "as is" and "as available" without warranties of uninterrupted availability, merchantability, or fitness for a particular purpose.
+      </p>
+
+      <h2>5. Updates &amp; Contact</h2>
+      <p>
+        We may update these Terms as features evolve. Questions may be directed to <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+      </p>
+    </article>
+  </div>
+</BaseLayout>

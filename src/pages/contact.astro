@@ -1,0 +1,73 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import { SITE } from '../data/site';
+---
+
+<BaseLayout
+  title="Contact Us — DigiToolBay Support & Editorial Inquiries"
+  description="Get in touch with DigiToolBay to report tool bugs, suggest improvements, or ask privacy and editorial questions."
+  canonicalPath="/contact/"
+>
+  <div class="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Contact Us' }]} />
+
+    <div class="dtb-card p-6 sm:p-8 space-y-6">
+      <div>
+        <h1 class="text-3xl font-extrabold text-slate-900">Contact {SITE.brandName}</h1>
+        <p class="mt-2 text-base text-slate-600 leading-relaxed">
+          Have a bug report, edge-case input to share, correction for one of our guides, or privacy question? Reach us directly by email or compose a structured inquiry below.
+        </p>
+      </div>
+
+      <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-sm text-slate-800">
+        <p class="font-semibold text-slate-900">Direct Email</p>
+        <p class="mt-1">
+          Send inquiries directly to{' '}
+          <a href={`mailto:${SITE.contactEmail}`} class="font-semibold text-sky-700 underline">
+            {SITE.contactEmail}
+          </a>
+          . Please do not email confidential documents, passwords, or private keys.
+        </p>
+      </div>
+
+      <form id="contact-draft-form" class="space-y-4">
+        <div>
+          <label for="c-topic" class="block text-sm font-semibold text-slate-800">Topic</label>
+          <select id="c-topic" class="dtb-select mt-1">
+            <option value="Bug Report">Tool Bug Report</option>
+            <option value="Editorial Correction">Guide / Formula Correction</option>
+            <option value="Privacy Inquiry">Privacy &amp; Consent Inquiry</option>
+            <option value="Partnership">Editorial / Partnership Inquiry</option>
+          </select>
+        </div>
+        <div>
+          <label for="c-url" class="block text-sm font-semibold text-slate-800">Relevant Tool URL (Optional)</label>
+          <input id="c-url" type="url" class="dtb-input mt-1" placeholder="https://digitoolbay.com/tools/..." />
+        </div>
+        <div>
+          <label for="c-msg" class="block text-sm font-semibold text-slate-800">Details</label>
+          <textarea id="c-msg" rows="5" class="dtb-textarea mt-1" placeholder="Describe the issue, expected vs. actual output, or browser/device details..." required></textarea>
+        </div>
+        <button type="submit" class="dtb-btn dtb-btn-primary">
+          Open in Your Email App
+        </button>
+        <p id="c-status" class="text-xs text-slate-500">
+          This static contact form composes a `mailto:` draft in your email client so no form text is stored on third-party form processors.
+        </p>
+      </form>
+    </div>
+  </div>
+</BaseLayout>
+
+<script define:vars={{ email: SITE.contactEmail }}>
+  const form = document.getElementById('contact-draft-form');
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const topic = document.getElementById('c-topic')?.value || 'Inquiry';
+    const url = document.getElementById('c-url')?.value || '';
+    const msg = document.getElementById('c-msg')?.value || '';
+    const body = `${url ? `Tool URL: ${url}\n\n` : ''}${msg}`;
+    window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`[DigiToolBay] ${topic}`)}&body=${encodeURIComponent(body)}`;
+  });
+</script>
