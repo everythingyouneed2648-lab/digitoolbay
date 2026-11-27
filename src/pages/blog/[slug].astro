@@ -37,6 +37,7 @@ const jsonLd = [
     '@type': 'Article',
     headline: post.title,
     description: post.description,
+    image: `${SITE.siteUrl}${post.coverImage}`,
     datePublished: post.publishedAt,
     mainEntityOfPage: pageUrl,
     author: { '@type': 'Organization', name: SITE.editorialName },
@@ -46,7 +47,7 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title={`${post.title} | DigiToolBay`}
+  title={post.seoTitle}
   description={post.description}
   canonicalPath={canonicalPath}
   ogType="article"
@@ -61,16 +62,26 @@ const jsonLd = [
       ]}
     />
 
-    <article class="dtb-card p-6 sm:p-8 dtb-prose">
-      <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-        <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-semibold text-sky-800">{post.category}</span>
-        <span>By <a href="/legal/editorial-policy/" class="font-semibold text-slate-700 hover:underline">{SITE.editorialName}</a></span>
+    <article class="dtb-card overflow-hidden p-6 sm:p-8 dtb-prose">
+      <div class="flex flex-wrap items-center gap-3 text-xs opacity-75">
+        <span class="dtb-badge border-sky-500/30 bg-sky-500/10 text-sky-400">{post.category}</span>
+        <span>By <a href="/legal/editorial-policy/" class="font-semibold hover:underline">{SITE.editorialName}</a></span>
         <time datetime={post.publishedAt}>{post.publishedAt}</time>
         <span>{post.readTime}</span>
       </div>
 
-      <h1 class="!mt-4 text-2xl sm:text-3xl font-extrabold text-slate-900">{post.title}</h1>
-      <p class="text-base text-slate-600">{post.description}</p>
+      <h1 class="!mt-4 text-2xl sm:text-3xl font-extrabold">{post.title}</h1>
+      <p class="text-base opacity-80">{post.description}</p>
+
+      <figure class="my-6 overflow-hidden rounded-2xl border border-slate-700/30">
+        <img
+          src={post.coverImage}
+          alt={post.coverAlt}
+          width="1200"
+          height="670"
+          class="h-auto w-full object-cover"
+        />
+      </figure>
 
       {post.sections.map((sec) => (
         <section>

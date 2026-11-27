@@ -59,32 +59,77 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="DigiToolBay — Smart Online Tools for Everyday Work (100 Free Tools)"
-  description="Use 100 fast, privacy-first browser tools across 10 categories: calculators, text utilities, JSON/Base64/regex developer tools, image & PDF editors, converters, SEO, CSS, security, and productivity."
+  title="DigiToolBay — 100 Free Local Browser Tools & Utilities"
+  description="Use 100 fast, zero-upload browser tools across 10 categories: calculators, PDF editors, image compressors, JSON/regex dev tools, SEO, CSS, and security."
   canonicalPath="/"
   jsonLd={jsonLd}
 >
-  <!-- Hero & Prominent Search -->
-  <section class="border-b border-slate-200 bg-gradient-to-b from-white to-slate-50 py-12 sm:py-16">
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-      <div class="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-3.5 py-1 text-xs font-semibold text-sky-800">
-        <span>100 Working Tools</span>
-        <span aria-hidden="true">&middot;</span>
-        <span>10 Categories</span>
-        <span aria-hidden="true">&middot;</span>
-        <span>Browser-First Privacy</span>
+  <!-- Apple × NVIDIA × HP Flagship Hero -->
+  <section class="dtb-hero-mesh border-b border-slate-200 py-12 sm:py-16 lg:py-20">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="text-center dtb-enter">
+        <div class="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-50 px-4 py-1 text-xs font-semibold text-sky-700">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true"></span>
+          <span>100 Browser-Native Tools</span>
+          <span aria-hidden="true">&middot;</span>
+          <span>Zero File Uploads</span>
+          <span aria-hidden="true">&middot;</span>
+          <span>Desktop &amp; Mobile</span>
+        </div>
+
+        <h1 class="mx-auto mt-5 max-w-4xl text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.08]">
+          Precision Online Tools.{' '}
+          <span class="dtb-gradient-text block sm:inline">Zero Compromise.</span>
+        </h1>
+
+        <p class="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-slate-600 leading-relaxed">
+          Engineered like pro workstation software—100 fast calculators, PDF editors, Canvas image optimizers, developer debuggers, and Web Crypto utilities running locally in your browser.
+        </p>
+
+        <div class="mt-8 dtb-enter dtb-enter-delay-1">
+          <ToolSearch />
+        </div>
       </div>
 
-      <h1 class="mx-auto mt-4 max-w-3xl text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
-        Smart Online Tools for <span class="text-sky-600">Everyday Work.</span>
-      </h1>
-
-      <p class="mx-auto mt-4 max-w-2xl text-base sm:text-lg text-slate-600 leading-relaxed">
-        Fast calculators, developer formatters, Canvas image editors, local PDF tools, converters, and security utilities—engineered to run right inside your browser with zero file uploads.
-      </p>
-
-      <div class="mt-8">
-        <ToolSearch />
+      <!-- Studio Showcase Banner -->
+      <div class="mt-10 sm:mt-12 mx-auto max-w-5xl dtb-enter dtb-enter-delay-2">
+        <div class="dtb-card overflow-hidden relative">
+          <div class="grid grid-cols-1 lg:grid-cols-12 items-center">
+            <div class="lg:col-span-7 relative aspect-[16/9] lg:aspect-auto lg:h-72 bg-slate-950 overflow-hidden">
+              <img
+                src="/images/showcase/hero-platform.webp"
+                alt="DigiToolBay precision browser workspace visualization"
+                width="1200"
+                height="670"
+                fetchpriority="high"
+                decoding="async"
+                class="h-full w-full object-cover"
+              />
+              <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-slate-950/60 hidden lg:block"></div>
+            </div>
+            <div class="lg:col-span-5 p-6 sm:p-7 space-y-4">
+              <p class="text-xs font-bold uppercase tracking-wider text-sky-500">Why DigiToolBay Outperforms Legacy Sites</p>
+              <ul class="space-y-2.5 text-sm text-slate-700">
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-0.5 text-emerald-500 font-bold" aria-hidden="true">✓</span>
+                  <span><strong>No 2-task daily caps:</strong> Unlimited PDF merges, splits, &amp; ZIP exports locally.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-0.5 text-emerald-500 font-bold" aria-hidden="true">✓</span>
+                  <span><strong>No 5 MB upload wall:</strong> Compress &amp; touch-crop up to 50 MB images privately.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-0.5 text-emerald-500 font-bold" aria-hidden="true">✓</span>
+                  <span><strong>No QR redirect traps:</strong> Direct static PNG &amp; SVG codes that never expire.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <span class="mt-0.5 text-emerald-500 font-bold" aria-hidden="true">✓</span>
+                  <span><strong>Verified precision:</strong> Exact line/col JSON errors, DST-aware zones, &amp; AES-GCM.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -94,10 +139,10 @@ const jsonLd = [
     <section aria-labelledby="featured-heading">
       <div class="flex items-center justify-between gap-4">
         <div>
-          <h2 id="featured-heading" class="text-2xl font-bold text-slate-900">Featured Tools</h2>
-          <p class="mt-1 text-sm text-slate-600">High-utility tools across math, code, PDFs, images, and global scheduling.</p>
+          <h2 id="featured-heading" class="text-2xl font-bold text-slate-900">Flagship Tools</h2>
+          <p class="mt-1 text-sm text-slate-600">High-demand tools across math, code, PDFs, images, and global scheduling.</p>
         </div>
-        <a href="/categories/" class="text-sm font-semibold text-sky-700 hover:underline shrink-0">All 100 tools &rarr;</a>
+        <a href="/categories/" class="text-sm font-semibold text-sky-500 hover:underline shrink-0">All 100 tools &rarr;</a>
       </div>
       <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {featuredTools.map((tool) => (
@@ -106,13 +151,16 @@ const jsonLd = [
       </div>
     </section>
 
-    <!-- All 10 Categories -->
+    <!-- All 10 Categories with Studio Photos -->
     <section aria-labelledby="categories-heading">
-      <div>
-        <h2 id="categories-heading" class="text-2xl font-bold text-slate-900">Browse All 10 Tool Categories</h2>
-        <p class="mt-1 text-sm text-slate-600">Ten focused utility groups—10 functional tools in each category.</p>
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h2 id="categories-heading" class="text-2xl font-bold text-slate-900">Explore All 10 Tool Suites</h2>
+          <p class="mt-1 text-sm text-slate-600">Ten focused utility suites—10 tested browser tools inside each category.</p>
+        </div>
+        <a href="/categories/" class="text-sm font-semibold text-sky-500 hover:underline shrink-0">Directory &rarr;</a>
       </div>
-      <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {CATEGORIES.map((cat) => (
           <CategoryCard category={cat} toolCount={getToolsByCategory(cat.slug).length} />
         ))}
@@ -135,8 +183,8 @@ const jsonLd = [
     <!-- Recently Added / Specialized Tools -->
     <section aria-labelledby="recent-heading">
       <div>
-        <h2 id="recent-heading" class="text-2xl font-bold text-slate-900">Recently Added Tools</h2>
-        <p class="mt-1 text-sm text-slate-600">Specialized utilities including favicon ICO assembly, AES-256-GCM encryption, barcodes, and global meeting grids.</p>
+        <h2 id="recent-heading" class="text-2xl font-bold text-slate-900">Specialized Pro Utilities</h2>
+        <p class="mt-1 text-sm text-slate-600">Favicon ICO packaging, AES-256-GCM encryption, barcodes, and 5-city meeting grids.</p>
       </div>
       <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {recentTools.map((tool) => (
@@ -145,12 +193,12 @@ const jsonLd = [
       </div>
     </section>
 
-    <!-- How DigiToolBay Works & Privacy Explanation -->
-    <section aria-labelledby="privacy-how-heading" class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+    <!-- Architecture Bento -->
+    <section aria-labelledby="privacy-how-heading" class="dtb-card p-6 sm:p-8" data-reveal>
       <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div>
-          <span class="inline-flex rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
-            Privacy-First Architecture
+          <span class="inline-flex rounded-full bg-emerald-50 border border-emerald-500/30 px-3 py-1 text-xs font-semibold text-emerald-700">
+            Zero-Upload Architecture
           </span>
           <h2 id="privacy-how-heading" class="mt-3 text-2xl font-bold text-slate-900">
             How DigiToolBay Protects Your Work
@@ -158,33 +206,33 @@ const jsonLd = [
           <p class="mt-2 text-sm text-slate-600 leading-relaxed">
             Traditional utility websites upload documents to remote queues just to merge pages or shrink a photo. DigiToolBay executes tools directly inside your own browser using modern Web APIs.
           </p>
-          <a href="/blog/how-client-side-browser-tools-protect-privacy/" class="mt-4 inline-block text-sm font-semibold text-sky-700 hover:underline">
+          <a href="/blog/how-client-side-browser-tools-protect-privacy/" class="mt-4 inline-block text-sm font-semibold text-sky-500 hover:underline">
             Read our technical privacy explainer &rarr;
           </a>
         </div>
         <div class="lg:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 class="font-bold text-slate-900 text-sm">Local File &amp; PDF Processing</h3>
             <p class="mt-1 text-xs sm:text-sm text-slate-600">
-              HTML5 Canvas, `pdf-lib`, and a same-origin PDF.js Web Worker process images and PDF documents directly in your device RAM.
+              HTML5 Canvas, <code>pdf-lib</code>, and a same-origin PDF.js Web Worker process images and PDF documents directly in device RAM.
             </p>
           </div>
-          <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 class="font-bold text-slate-900 text-sm">Native Web Crypto Security</h3>
             <p class="mt-1 text-xs sm:text-sm text-slate-600">
-              Passwords, UUIDs, SHA-256 digests, file checksums, and AES-256-GCM encryption use `window.crypto` without ever logging inputs.
+              Passwords, UUIDs, SHA-256 digests, file checksums, and AES-256-GCM encryption use <code>window.crypto</code> with zero input logging.
             </p>
           </div>
-          <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 class="font-bold text-slate-900 text-sm">On-Demand Script Loading</h3>
             <p class="mt-1 text-xs sm:text-sm text-slate-600">
-              Heavy libraries like PDF rendering or JS AST minification load strictly on the pages that use them—keeping every page fast on mobile.
+              Heavy libraries like PDF rendering or Terser AST minification load strictly on the routes that need them—keeping mobile pages snappy.
             </p>
           </div>
-          <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <h3 class="font-bold text-slate-900 text-sm">Clear Scope &amp; Caveats</h3>
             <p class="mt-1 text-xs sm:text-sm text-slate-600">
-              Every tool guide explicitly explains supported formats, formulas, assumptions, and security caveats—zero exaggerated claims.
+              Every tool guide explicitly explains supported formats, formulas, assumptions, and security boundaries—zero exaggerated claims.
             </p>
           </div>
         </div>
@@ -196,19 +244,19 @@ const jsonLd = [
       <div class="flex items-center justify-between gap-4">
         <div>
           <h2 id="guides-heading" class="text-2xl font-bold text-slate-900">Editorial Guides &amp; Playbooks</h2>
-          <p class="mt-1 text-sm text-slate-600">Practical reference articles covering browser privacy, web performance, cryptography, and technical SEO.</p>
+          <p class="mt-1 text-sm text-slate-600">Deep technical playbooks covering privacy, Core Web Vitals, cryptography, SEO, PDFs, and global math.</p>
         </div>
-        <a href="/blog/" class="text-sm font-semibold text-sky-700 hover:underline shrink-0">All guides &rarr;</a>
+        <a href="/blog/" class="text-sm font-semibold text-sky-500 hover:underline shrink-0">All guides &rarr;</a>
       </div>
       <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         {BLOG_POSTS.slice(0, 3).map((post) => (
-          <a href={`/blog/${post.slug}/`} class="dtb-card p-5 flex flex-col justify-between hover:border-sky-400 transition-colors">
+          <a href={`/blog/${post.slug}/`} data-reveal class="dtb-card p-5 flex flex-col justify-between">
             <div>
-              <span class="text-xs font-semibold uppercase tracking-wider text-sky-700">{post.category}</span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-sky-500">{post.category}</span>
               <h3 class="mt-2 text-base font-bold text-slate-900">{post.title}</h3>
               <p class="mt-1.5 text-sm text-slate-600 line-clamp-3">{post.description}</p>
             </div>
-            <span class="mt-4 text-xs font-semibold text-sky-700">Read guide &rarr;</span>
+            <span class="mt-4 text-xs font-semibold text-sky-500">Read guide &rarr;</span>
           </a>
         ))}
       </div>

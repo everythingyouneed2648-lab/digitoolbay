@@ -210,13 +210,14 @@ test.describe('Interactive Functional Tests Across All 10 Categories', () => {
     const pdfB = await makeSamplePdfBuffer(1);
 
     await page.goto('/tools/merge-pdf/');
+    await page.waitForFunction(() => Boolean(document.querySelector('#tool-workspace input[type="file"]')));
     const mergeInput = page.locator('input[type="file"]');
     await mergeInput.setInputFiles([
       { name: 'a.pdf', mimeType: 'application/pdf', buffer: pdfA },
       { name: 'b.pdf', mimeType: 'application/pdf', buffer: pdfB },
     ]);
-    await expect(page.locator('#tool-workspace')).toContainText('2 pages');
-    await expect(page.locator('#tool-workspace')).toContainText('1 pages');
+    await expect(page.locator('#tool-workspace')).toContainText('2 pages', { timeout: 10000 });
+    await expect(page.locator('#tool-workspace')).toContainText('1 pages', { timeout: 10000 });
     const dlPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Merge & Download PDF' }).click();
     const dl = await dlPromise;
@@ -273,10 +274,35 @@ test.describe('Interactive Functional Tests Across All 10 Categories', () => {
     await page.getByRole('button', { name: 'Decrypt' }).click();
     await expect(page.locator('#enc-out')).toHaveValue('Hello DigiToolBay!');
 
+    // Theme toggle works dark <-> light and persists
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.locator('#dtb-theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.goto('/categories/');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.locator('#dtb-theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     // Pomodoro & Invoice
     await page.goto('/tools/pomodoro-timer/');
+    await page.locator('#pom-w').fill('30');
+    await expect(page.locator('#tool-workspace')).toContainText('30:00');
     await page.getByRole('button', { name: 'Start' }).click();
     await page.getByRole('button', { name: 'Pause' }).click();
+
+    await page.goto('/tools/meeting-time-overlap-finder/');
+    await expect(page.locator('#mt-tz-4')).toBeVisible();
+
+    await page.goto('/tools/meta-title-preview-tool/');
+    await expect(page.locator('#tool-workspace')).toContainText('Desktop SERP');
+    await expect(page.locator('#tool-workspace')).toContainText('Mobile SERP');
+
+    await page.goto('/tools/color-contrast-checker/');
+    await page.locator('#cc-fg input[type="text"]').fill('#94a3b8');
+    await page.getByRole('button', { name: /Auto-Fix FG/i }).click();
+    await expect(page.getByRole('alert')).toContainText('4.5:1');
 
     await page.goto('/tools/invoice-generator/');
     await expect(page.locator('#tool-workspace')).toContainText('$1100.00');

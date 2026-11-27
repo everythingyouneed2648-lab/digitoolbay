@@ -65,7 +65,9 @@ export type CaseMode =
   | 'camel'
   | 'pascal'
   | 'snake'
-  | 'kebab';
+  | 'kebab'
+  | 'alternating'
+  | 'inverse';
 
 const MINOR_TITLE_WORDS = new Set([
   'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'so', 'the', 'to', 'up', 'yet',
@@ -141,6 +143,23 @@ export function convertTextCase(text: string, mode: CaseMode): string {
         .split(/\r?\n/)
         .map((line) => splitIdentifierWords(line).map((w) => w.toLowerCase()).join('-'))
         .join('\n');
+    case 'alternating': {
+      let toggle = false;
+      return Array.from(text)
+        .map((ch) => {
+          if (/\p{L}/u.test(ch)) {
+            const out = toggle ? ch.toUpperCase() : ch.toLowerCase();
+            toggle = !toggle;
+            return out;
+          }
+          return ch;
+        })
+        .join('');
+    }
+    case 'inverse':
+      return Array.from(text)
+        .map((ch) => (ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase()))
+        .join('');
   }
 }
 

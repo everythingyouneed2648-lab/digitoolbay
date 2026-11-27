@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BLOG_POSTS } from '../../src/data/blog';
 import { CATEGORIES } from '../../src/data/categories';
 import { GUIDES } from '../../src/data/guides';
 import { TOOLS } from '../../src/data/tools';
@@ -56,6 +57,20 @@ describe('DigiToolBay Registry & SEO Guide Integrity', () => {
       expect(g.workedExample.output.length).toBeGreaterThan(2);
       expect(intros.has(g.intro)).toBe(false);
       intros.add(g.intro);
+    }
+  });
+
+  it('ships 10 editorial blog guides with valid tool links and unique titles', () => {
+    const validSlugs = new Set(TOOLS.map((t) => t.slug));
+    const seoTitles = new Set<string>();
+    expect(BLOG_POSTS).toHaveLength(10);
+    for (const post of BLOG_POSTS) {
+      expect(seoTitles.has(post.seoTitle)).toBe(false);
+      seoTitles.add(post.seoTitle);
+      expect(post.coverImage.startsWith('/images/showcase/')).toBe(true);
+      for (const s of post.relatedToolSlugs) {
+        expect(validSlugs.has(s)).toBe(true);
+      }
     }
   });
 });

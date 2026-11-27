@@ -61,6 +61,11 @@ export function formatIsoDateUtc(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function formatLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /**
  * Parses 1-indexed page ranges like "1-3, 5, 8-10" against totalPages.
  */

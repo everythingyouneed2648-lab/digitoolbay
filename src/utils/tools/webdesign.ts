@@ -113,6 +113,25 @@ export function generateColorPalette(baseHex: string, harmony: HarmonyType): str
   }
 }
 
+export function generateColorShades(baseHex: string): Array<{ step: number; hex: string }> | null {
+  const rgb = parseHexColor(baseHex);
+  if (!rgb) return null;
+  const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  const steps: Array<[number, number]> = [
+    [50, 96],
+    [100, 91],
+    [200, 82],
+    [300, 70],
+    [400, 58],
+    [500, 48],
+    [600, 39],
+    [700, 31],
+    [800, 23],
+    [900, 15],
+  ];
+  return steps.map(([step, l]) => ({ step, hex: rgbaToHex({ ...hslToRgb(h, s, l), a: 1 }) }));
+}
+
 // 72. WCAG Color Contrast Checker
 function linearChannel(c8: number): number {
   const s = c8 / 255;
@@ -170,6 +189,28 @@ export function calculateContrastRatio(fgHex: string, bgHex: string):
     aaaLarge: ratio >= 4.5,
     uiComponent: ratio >= 3.0,
   };
+}
+
+export function suggestAccessibleForeground(fgHex: string, bgHex: string, targetRatio = 4.5): string | null {
+  const fg = parseHexColor(fgHex);
+  const bg = parseHexColor(bgHex);
+  if (!fg || !bg) return null;
+  const { h, s } = rgbToHsl(fg.r, fg.g, fg.b);
+  let bestHex: string | null = null;
+  let bestDist = Infinity;
+  const origL = rgbToHsl(fg.r, fg.g, fg.b).l;
+  for (let l = 0; l <= 100; l += 2) {
+    const candidate = rgbaToHex({ ...hslToRgb(h, s, l), a: 1 });
+    const res = calculateContrastRatio(candidate, bgHex);
+    if (res.ok && res.ratio >= targetRatio) {
+      const dist = Math.abs(l - origL);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestHex = candidate;
+      }
+    }
+  }
+  return bestHex;
 }
 
 // 75 & 76. Tokenizer-safe CSS Minifier & Formatter

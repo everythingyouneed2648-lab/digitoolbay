@@ -24,6 +24,7 @@ import {
   createTextarea,
   el,
   trackToolEvent,
+  triggerBlobDownload,
 } from '../ui-helpers';
 
 export function mountTextTool(slug: string, root: HTMLElement): void {
@@ -38,6 +39,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
       const s = analyzeText(ta.value);
       outputWrap.innerHTML = '';
       if (slug === 'word-counter') {
+        const avgWordLen = s.words > 0 ? (s.charactersWithoutSpaces / s.words).toFixed(1) : '0';
         outputWrap.append(
           createStatGrid([
             { label: 'Words', value: formatNumber(s.words) },
@@ -45,17 +47,19 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
             { label: 'Characters (no spaces)', value: formatNumber(s.charactersWithoutSpaces) },
             { label: 'Sentences', value: formatNumber(s.sentences) },
             { label: 'Paragraphs', value: formatNumber(s.paragraphs) },
-            { label: 'Lines', value: formatNumber(s.lines) },
+            { label: 'Avg Word Length', value: `${avgWordLen} chars` },
             { label: 'Est. Reading Time', value: `${s.readingTimeMinutes} min` },
             { label: 'Est. Speaking Time', value: `${s.speakingTimeMinutes} min` },
           ])
         );
       } else {
         const limits = [
-          { name: 'SEO Title Target (~60)', max: 60 },
+          { name: 'Google Title (~60)', max: 60 },
           { name: 'Meta Description (~155)', max: 155 },
-          { name: 'X / Twitter Post (280)', max: 280 },
           { name: 'Single GSM SMS (160)', max: 160 },
+          { name: 'X / Twitter Post (280)', max: 280 },
+          { name: 'YouTube Title (100)', max: 100 },
+          { name: 'LinkedIn Post (3000)', max: 3000 },
         ];
         outputWrap.append(
           createStatGrid([
@@ -67,7 +71,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
             { label: 'Lines', value: formatNumber(s.lines) },
           ])
         );
-        const bars = el('div', 'grid grid-cols-1 gap-2 sm:grid-cols-2');
+        const bars = el('div', 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3');
         for (const lim of limits) {
           const pct = Math.min(100, Math.round((s.graphemes / lim.max) * 100));
           const over = s.graphemes > lim.max;
@@ -78,7 +82,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
             el('span', over ? 'text-rose-700 font-semibold' : 'text-slate-600', `${s.graphemes} / ${lim.max}`)
           );
           const track = el('div', 'mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100');
-          const fill = el('div', `h-full rounded-full ${over ? 'bg-rose-500' : 'bg-sky-600'}`);
+          const fill = el('div', `h-full rounded-full dtb-preserve-colors ${over ? 'bg-rose-500' : 'bg-sky-500'}`);
           fill.style.width = `${pct}%`;
           track.append(fill);
           card.append(top, track);
@@ -92,6 +96,10 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createCopyButton(() => ta.value, slug, 'Copy Text'),
+      createButton('Download .txt', 'secondary', () => {
+        if (!ta.value) return;
+        triggerBlobDownload(new Blob([ta.value], { type: 'text/plain;charset=utf-8' }), 'text-output.txt', slug, 'txt');
+      }),
       createButton('Clear', 'secondary', () => {
         ta.value = '';
         run();
@@ -108,10 +116,13 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     ta.value = 'Smart online tools for everyday work';
     const outTa = createTextarea(6, 'Converted output will appear here...');
     outTa.readOnly = true;
+    let activeMode: CaseMode = 'title';
 
     const applyMode = (mode: CaseMode) => {
+      activeMode = mode;
       alert.clear();
       if (!ta.value.trim()) {
+        outTa.value = '';
         alert.showError('Enter some text before converting case.');
         return;
       }
@@ -128,17 +139,31 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
       { mode: 'pascal', label: 'PascalCase' },
       { mode: 'snake', label: 'snake_case' },
       { mode: 'kebab', label: 'kebab-case' },
+      { mode: 'alternating', label: 'aLtErNaTiNg' },
+      { mode: 'inverse', label: 'iNVERSE' },
     ];
     const btns = el('div', 'mt-4 flex flex-wrap gap-2');
     modes.forEach((m) => btns.append(createButton(m.label, 'secondary', () => applyMode(m.mode))));
     btns.append(
       createCopyButton(() => outTa.value, slug),
+      createButton('Download .txt', 'secondary', () => {
+        if (!outTa.value) return;
+        triggerBlobDownload(new Blob([outTa.value], { type: 'text/plain;charset=utf-8' }), 'converted-case.txt', slug, 'txt');
+      }),
       createButton('Clear', 'secondary', () => {
         ta.value = '';
         outTa.value = '';
         alert.clear();
       })
     );
+
+    ta.addEventListener('input', () => {
+      if (ta.value.trim()) applyMode(activeMode);
+      else {
+        outTa.value = '';
+        alert.clear();
+      }
+    });
 
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('cc-in', 'Input Text', ta), createField('cc-out', 'Converted Output', outTa));
@@ -188,6 +213,10 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     actions.append(
       createButton('Remove Duplicates', 'primary', run),
       createCopyButton(() => outTa.value, slug),
+      createButton('Download .txt', 'secondary', () => {
+        if (!outTa.value) return;
+        triggerBlobDownload(new Blob([outTa.value], { type: 'text/plain;charset=utf-8' }), 'unique-lines.txt', slug, 'txt');
+      }),
       createButton('Clear', 'secondary', () => {
         ta.value = '';
         outTa.value = '';
@@ -195,6 +224,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
+    [ta, caseCb, trimCb, sortCb, emptyCb].forEach((n) => n.addEventListener('input', run));
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('rd-in', 'Input Lines', ta), createField('rd-out', 'Deduplicated Output', outTa));
     root.append(grid, opts, actions, alert.box, outputWrap);
@@ -265,6 +295,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
+    [origTa, modTa, modeSel, wsCb, icCb].forEach((n) => n.addEventListener('input', run));
     root.append(grid, controls, actions, alert.box, outputWrap);
     run();
     return;
@@ -280,6 +311,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     const { wrap: w3, input: cBlank } = createCheckbox('Remove blank lines', true);
     const { wrap: w4, input: cTabs } = createCheckbox('Convert tabs to spaces', true);
     const { wrap: w5, input: cInvis } = createCheckbox('Strip invisible NBSP / zero-width chars', true);
+    const { wrap: w6, input: cJoin } = createCheckbox('Join all lines into one paragraph', false);
 
     const run = () => {
       alert.clear();
@@ -288,20 +320,22 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         outTa.value = '';
         return;
       }
-      outTa.value = cleanWhitespace(ta.value, {
+      let cleaned = cleanWhitespace(ta.value, {
         collapseSpaces: cCollapse.checked,
         trimLines: cTrim.checked,
         removeBlankLines: cBlank.checked,
         tabsToSpaces: cTabs.checked,
         stripInvisible: cInvis.checked,
       });
+      if (cJoin.checked) cleaned = cleaned.replace(/\n+/g, ' ').replace(/ {2,}/g, ' ').trim();
+      outTa.value = cleaned;
       trackToolEvent('tool_complete', slug);
     };
 
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('ws-in', 'Messy Input', ta), createField('ws-out', 'Cleaned Output', outTa));
     const opts = el('div', 'mt-3 flex flex-wrap gap-4');
-    opts.append(w1, w2, w3, w4, w5);
+    opts.append(w1, w2, w3, w4, w5, w6);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Clean Whitespace', 'primary', run),
@@ -312,51 +346,61 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    [ta, cCollapse, cTrim, cBlank, cTabs, cInvis].forEach((n) => n.addEventListener('input', run));
+    [ta, cCollapse, cTrim, cBlank, cTabs, cInvis, cJoin].forEach((n) => n.addEventListener('input', run));
     root.append(grid, opts, actions, alert.box);
     run();
     return;
   }
 
   if (slug === 'text-to-slug-converter') {
-    const inp = createInput('text', '10 Smart Ways to Optimize Core Web Vitals in 2026!', 'Enter heading, title, or phrase...');
+    const inp = createTextarea(3, 'Enter one or more headings (one per line for bulk slugs)...', false);
+    inp.value = '10 Smart Ways to Optimize Core Web Vitals in 2026!';
     const sepSel = createSelect([
       { value: '-', label: 'Hyphens (-)' },
       { value: '_', label: 'Underscores (_)' },
     ]);
     const { wrap: stopW, input: stopCb } = createCheckbox('Remove common English stop words', false);
-    const outInp = createInput('text', '', 'Generated URL slug...');
-    outInp.readOnly = true;
-    outInp.className += ' dtb-mono';
+    const outTa = createTextarea(3, 'Generated URL slug(s)...', true);
+    outTa.readOnly = true;
 
     const run = () => {
       alert.clear();
       if (!inp.value.trim()) {
-        outInp.value = '';
+        outTa.value = '';
         alert.showError('Enter text to generate a URL slug.');
         return;
       }
-      outInp.value = textToSlug(inp.value, {
-        separator: sepSel.value as '-' | '_',
-        removeStopWords: stopCb.checked,
-      });
+      outTa.value = inp.value
+        .split(/\r?\n/)
+        .map((line) =>
+          line.trim()
+            ? textToSlug(line, {
+                separator: sepSel.value as '-' | '_',
+                removeStopWords: stopCb.checked,
+              })
+            : ''
+        )
+        .filter(Boolean)
+        .join('\n');
       trackToolEvent('tool_complete', slug);
     };
 
-    const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
-    grid.append(createField('slug-in', 'Source Title or Text', inp), createField('slug-sep', 'Separator', sepSel));
+    const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-3');
+    const inWrap = createField('slug-in', 'Source Title(s) — 1 per line', inp);
+    inWrap.className += ' sm:col-span-2';
+    grid.append(inWrap, createField('slug-sep', 'Separator', sepSel));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Generate Slug', 'primary', run),
-      createCopyButton(() => outInp.value, slug, 'Copy Slug'),
+      createCopyButton(() => outTa.value, slug, 'Copy Slug'),
       createButton('Clear', 'secondary', () => {
         inp.value = '';
-        outInp.value = '';
+        outTa.value = '';
         alert.clear();
       })
     );
     [inp, sepSel, stopCb].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, el('div', 'mt-3'), stopW, el('div', 'mt-4'), createField('slug-out', 'Generated Slug', outInp), actions, alert.box);
+    root.append(grid, el('div', 'mt-3', ''), stopW, el('div', 'mt-4', ''), createField('slug-out', 'Generated Slug(s)', outTa), actions, alert.box);
     run();
     return;
   }
@@ -395,6 +439,10 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     actions.append(
       createButton('Generate Text', 'primary', run),
       createCopyButton(() => outTa.value, slug),
+      createButton('Download .txt', 'secondary', () => {
+        if (!outTa.value) return;
+        triggerBlobDownload(new Blob([outTa.value], { type: 'text/plain;charset=utf-8' }), 'lorem-ipsum.txt', slug, 'txt');
+      }),
       createButton('Reset', 'secondary', () => {
         unitSel.value = 'paragraphs';
         countInp.value = '3';
@@ -403,7 +451,8 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         run();
       })
     );
-    root.append(grid, opts, actions, alert.box, el('div', 'mt-4'), createField('li-out', 'Placeholder Output', outTa));
+    [unitSel, countInp, classicCb, htmlCb].forEach((n) => n.addEventListener('input', run));
+    root.append(grid, opts, actions, alert.box, el('div', 'mt-4', ''), createField('li-out', 'Placeholder Output', outTa));
     run();
     return;
   }
@@ -424,6 +473,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     ]);
     const { wrap: caseW, input: caseCb } = createCheckbox('Case sensitive', false);
     const { wrap: emptyW, input: emptyCb } = createCheckbox('Ignore blank lines', true);
+    const { wrap: dedupeW, input: dedupeCb } = createCheckbox('Remove duplicate lines', false);
 
     const run = () => {
       alert.clear();
@@ -432,7 +482,11 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         outTa.value = '';
         return;
       }
-      outTa.value = sortTextLines(ta.value, modeSel.value as SortMode, {
+      let src = ta.value;
+      if (dedupeCb.checked) {
+        src = removeDuplicateLines(src, { caseSensitive: caseCb.checked, removeEmpty: emptyCb.checked }).output;
+      }
+      outTa.value = sortTextLines(src, modeSel.value as SortMode, {
         caseSensitive: caseCb.checked,
         ignoreEmpty: emptyCb.checked,
       });
@@ -442,7 +496,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('st-in', 'Unsorted Lines', ta), createField('st-out', 'Sorted Output', outTa));
     const opts = el('div', 'mt-3 flex flex-wrap items-center gap-4');
-    opts.append(createField('st-mode', 'Sort Order', modeSel), caseW, emptyW);
+    opts.append(createField('st-mode', 'Sort Order', modeSel), caseW, emptyW, dedupeW);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Sort Lines', 'primary', run),
@@ -453,6 +507,7 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
+    [ta, modeSel, caseCb, emptyCb, dedupeCb].forEach((n) => n.addEventListener('input', run));
     root.append(grid, opts, actions, alert.box);
     run();
     return;
@@ -485,6 +540,10 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
   const actions = el('div', 'mt-4 flex flex-wrap gap-2');
   actions.append(
     createButton('Reverse Text', 'primary', run),
+    createButton('Swap', 'secondary', () => {
+      ta.value = outTa.value;
+      run();
+    }),
     createCopyButton(() => outTa.value, slug),
     createButton('Clear', 'secondary', () => {
       ta.value = '';
@@ -493,6 +552,6 @@ export function mountTextTool(slug: string, root: HTMLElement): void {
     })
   );
   [ta, modeSel].forEach((n) => n.addEventListener('input', run));
-  root.append(createField('rev-mode', 'Reversal Mode', modeSel), el('div', 'mt-4'), grid, actions, alert.box);
+  root.append(createField('rev-mode', 'Reversal Mode', modeSel), el('div', 'mt-4', ''), grid, actions, alert.box);
   run();
 }

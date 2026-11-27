@@ -19,14 +19,23 @@ const props = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('dtb_theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
     <SeoHead {...props} />
   </head>
-  <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased">
+  <body class="min-h-screen flex flex-col antialiased">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-white"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-white"
     >
       Skip to main content
     </a>
@@ -40,5 +49,27 @@ const props = Astro.props;
     <Footer />
     <ConsentBanner />
     <AnalyticsHook />
+
+    <script>
+      const els = document.querySelectorAll('[data-reveal]');
+      if (els.length > 0) {
+        if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const io = new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) {
+                  entry.target.setAttribute('data-reveal', 'visible');
+                  io.unobserve(entry.target);
+                }
+              }
+            },
+            { rootMargin: '0px 0px -30px 0px', threshold: 0.04 }
+          );
+          els.forEach((el) => io.observe(el));
+        } else {
+          els.forEach((el) => el.setAttribute('data-reveal', 'visible'));
+        }
+      }
+    </script>
   </body>
 </html>

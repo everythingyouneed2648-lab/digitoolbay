@@ -11,7 +11,7 @@ interface Props {
 const { items } = Astro.props;
 ---
 
-<nav aria-label="Breadcrumb" class="mb-4 text-sm text-slate-600">
+<nav aria-label="Breadcrumb" class="mb-4 text-sm text-slate-600 no-print">
   <ol class="flex flex-wrap items-center gap-1.5">
     {items.map((item, idx) => (
       <li class="inline-flex items-center gap-1.5">

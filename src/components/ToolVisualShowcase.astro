@@ -1,0 +1,86 @@
+---
+import type { ToolGuide } from '../data/guides';
+import type { CategoryEdgeProfile } from '../data/competitor-edges';
+
+interface Props {
+  toolName: string;
+  categoryName: string;
+  guide?: ToolGuide;
+  edge?: CategoryEdgeProfile;
+}
+
+const { toolName, categoryName, guide, edge } = Astro.props;
+---
+
+{edge && (
+  <section aria-labelledby="visual-workflow-heading" class="mt-10 dtb-card overflow-hidden no-print" data-reveal>
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+      <div class="lg:col-span-5 relative bg-slate-950 overflow-hidden min-h-[210px]">
+        <img
+          src={edge.showcaseImage}
+          alt={`${toolName} — ${categoryName} local browser studio illustration`}
+          width="1200"
+          height="670"
+          loading="lazy"
+          decoding="async"
+          class="h-full w-full object-cover"
+        />
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent"></div>
+        <div class="absolute bottom-3 left-4 right-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-sky-300">{categoryName} Architecture</p>
+          <p class="mt-0.5 text-xs text-slate-200 leading-snug">{edge.visualCaption}</p>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-between space-y-4">
+        <div>
+          <h2 id="visual-workflow-heading" class="text-base sm:text-lg font-bold text-slate-900">
+            Visual Workflow: How {toolName} Runs Locally
+          </h2>
+          {guide?.workedExample && (
+            <p class="mt-1 text-xs sm:text-sm text-slate-600">
+              {guide.workedExample.scenario}
+            </p>
+          )}
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-700">
+              <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/20 text-sky-500">1</span>
+              Input
+            </span>
+            <p class="mt-1.5 text-xs dtb-mono text-slate-800 break-words">
+              {guide?.workedExample?.inputs || 'Select file or enter values'}
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">2</span>
+              Browser Engine
+            </span>
+            <p class="mt-1.5 text-xs text-slate-700 leading-snug">
+              Processed strictly in browser RAM — zero file upload or queue wait.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">3</span>
+              Output
+            </span>
+            <p class="mt-1.5 text-xs dtb-mono text-slate-900 break-words">
+              {guide?.workedExample?.output || 'Instant copy or file download'}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
+          <span class="font-semibold text-emerald-500">Why DigiToolBay beats legacy sites:</span>
+          <span>{edge.competitorFlawSolved}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+)}

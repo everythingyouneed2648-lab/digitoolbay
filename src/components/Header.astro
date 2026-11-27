@@ -2,10 +2,10 @@
 import { CATEGORIES } from '../data/categories';
 ---
 
-<header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 no-print">
-  <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-    <a href="/" class="flex items-center gap-2.5 shrink-0" aria-label="DigiToolBay Home">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="h-9 w-9" aria-hidden="true">
+<header class="sticky top-0 z-40 border-b dtb-glass no-print">
+  <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:px-8">
+    <a href="/" class="flex items-center gap-2 sm:gap-2.5 shrink-0" aria-label="DigiToolBay Home">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="h-8 w-8 sm:h-9 sm:w-9" aria-hidden="true">
         <defs>
           <linearGradient id="hdr-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="#0F172A" />
@@ -16,44 +16,62 @@ import { CATEGORIES } from '../data/categories';
             <stop offset="100%" stop-color="#0284C7" />
           </linearGradient>
         </defs>
-        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#hdr-bg)" />
+        <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#hdr-bg)" stroke="rgba(56,189,248,0.35)" stroke-width="1.5" />
         <path d="M18 18h14c9.389 0 16 6.268 16 14s-6.611 14-16 14H18V18z" fill="none" stroke="url(#hdr-acc)" stroke-width="6" stroke-linejoin="round" />
         <rect x="25" y="26" width="12" height="12" rx="3" fill="#38BDF8" />
         <circle cx="46" cy="18" r="4" fill="#34D399" />
       </svg>
-      <span class="text-xl font-extrabold tracking-tight text-slate-900">
-        DigiTool<span class="text-sky-600">Bay</span>
+      <span class="text-lg sm:text-xl font-extrabold tracking-tight" style="color: var(--dtb-ink)">
+        DigiTool<span class="text-sky-400">Bay</span>
       </span>
     </a>
 
-    <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1 text-sm font-medium text-slate-700">
-      <a href="/categories/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">All 100 Tools</a>
-      <a href="/categories/calculators/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Calculators</a>
-      <a href="/categories/text-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Text</a>
-      <a href="/categories/developer-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Developer</a>
-      <a href="/categories/image-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Images</a>
-      <a href="/categories/pdf-tools/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">PDF</a>
-      <a href="/blog/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">Guides</a>
-      <a href="/about/" class="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-slate-900">About</a>
+    <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1 text-sm font-medium" style="color: var(--dtb-ink-secondary)">
+      <a href="/categories/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">All 100 Tools</a>
+      <a href="/categories/calculators/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">Calculators</a>
+      <a href="/categories/text-tools/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">Text</a>
+      <a href="/categories/developer-tools/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">Developer</a>
+      <a href="/categories/image-tools/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">Images</a>
+      <a href="/categories/pdf-tools/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">PDF</a>
+      <a href="/blog/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">Guides</a>
+      <a href="/about/" class="rounded-lg px-3 py-2 transition-colors hover:bg-sky-500/10 hover:text-sky-400">About</a>
     </nav>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2">
       <a
         href="/#tool-search"
-        class="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-sky-500 hover:bg-white hover:text-slate-900"
+        class="inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-2.5 sm:px-3 py-1.5 text-sm font-medium transition-colors hover:border-sky-400"
+        style="border-color: var(--dtb-border); background-color: var(--dtb-surface-elevated); color: var(--dtb-ink-secondary)"
       >
-        <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg class="h-4 w-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />
         </svg>
         <span class="hidden sm:inline">Search Tools</span>
-        <kbd class="hidden md:inline-block rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">/</kbd>
+        <kbd class="hidden md:inline-block rounded border px-1.5 py-0.5 text-[11px] font-semibold" style="border-color: var(--dtb-border); color: var(--dtb-muted)">/</kbd>
       </a>
+
+      <button
+        id="dtb-theme-toggle"
+        type="button"
+        class="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border transition-colors hover:border-sky-400"
+        style="border-color: var(--dtb-border); background-color: var(--dtb-surface-elevated); color: var(--dtb-ink)"
+        aria-label="Toggle light or dark theme"
+        title="Switch light / dark theme"
+      >
+        <svg id="dtb-theme-sun" class="h-4 w-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg id="dtb-theme-moon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      </button>
 
       <button
         id="mobile-menu-toggle"
         type="button"
-        class="lg:hidden inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        class="lg:hidden inline-flex min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] items-center justify-center rounded-xl border transition-colors"
+        style="border-color: var(--dtb-border); background-color: var(--dtb-surface-elevated); color: var(--dtb-ink)"
         aria-expanded="false"
         aria-controls="mobile-nav-drawer"
         aria-label="Toggle navigation menu"
@@ -65,29 +83,29 @@ import { CATEGORIES } from '../data/categories';
     </div>
   </div>
 
-  <div id="mobile-nav-drawer" class="hidden border-t border-slate-200 bg-white lg:hidden">
+  <div id="mobile-nav-drawer" class="hidden border-t lg:hidden" style="border-color: var(--dtb-border); background-color: var(--dtb-surface)">
     <div class="mx-auto max-w-7xl px-4 py-4 space-y-3">
       <div class="grid grid-cols-2 gap-2 text-sm">
-        <a href="/categories/" class="rounded-lg bg-slate-900 px-3 py-2.5 text-center font-semibold text-white">All 100 Tools</a>
-        <a href="/blog/" class="rounded-lg border border-slate-300 px-3 py-2.5 text-center font-semibold text-slate-800">Guides & Blog</a>
+        <a href="/categories/" class="dtb-btn dtb-btn-primary text-xs">All 100 Tools</a>
+        <a href="/blog/" class="dtb-btn dtb-btn-secondary text-xs">Guides &amp; Blog</a>
       </div>
       <div class="pt-1">
-        <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Categories</p>
+        <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Categories</p>
         <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm">
           {CATEGORIES.map((cat) => (
             <li>
-              <a href={`/categories/${cat.slug}/`} class="block rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 hover:text-slate-900">
+              <a href={`/categories/${cat.slug}/`} class="block rounded-lg px-3 py-2 text-slate-700 hover:bg-sky-500/10 hover:text-sky-400">
                 {cat.name}
               </a>
             </li>
           ))}
         </ul>
       </div>
-      <div class="flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-sm text-slate-600">
-        <a href="/about/" class="hover:text-slate-900">About</a>
-        <a href="/contact/" class="hover:text-slate-900">Contact</a>
-        <a href="/legal/privacy-policy/" class="hover:text-slate-900">Privacy</a>
-        <a href="/legal/terms-of-service/" class="hover:text-slate-900">Terms</a>
+      <div class="flex flex-wrap gap-3 border-t pt-3 text-sm text-slate-500" style="border-color: var(--dtb-border)">
+        <a href="/about/" class="hover:text-sky-400">About</a>
+        <a href="/contact/" class="hover:text-sky-400">Contact</a>
+        <a href="/legal/privacy-policy/" class="hover:text-sky-400">Privacy</a>
+        <a href="/legal/terms-of-service/" class="hover:text-sky-400">Terms</a>
       </div>
     </div>
   </div>
@@ -103,4 +121,20 @@ import { CATEGORIES } from '../data/categories';
       drawer.classList.toggle('hidden', expanded);
     });
   }
+
+  const themeBtn = document.getElementById('dtb-theme-toggle');
+  const sunIcon = document.getElementById('dtb-theme-sun');
+  const moonIcon = document.getElementById('dtb-theme-moon');
+  const syncThemeIcons = () => {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    sunIcon?.classList.toggle('hidden', !isLight);
+    moonIcon?.classList.toggle('hidden', isLight);
+  };
+  syncThemeIcons();
+  themeBtn?.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('dtb_theme', next); } catch {}
+    syncThemeIcons();
+  });
 </script>

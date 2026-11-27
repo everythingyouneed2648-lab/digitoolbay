@@ -31,6 +31,7 @@ import {
   encodeHtmlEntities,
   encodeUrlText,
   formatJson,
+  generateCryptoPassphrase,
   generateCryptoPassword,
   generateUuids,
   hashText,
@@ -45,6 +46,7 @@ import {
   convertTemperature,
   convertUnit,
   csvToJson,
+  getAllTimeZones,
   intToRoman,
   jsonToCsv,
   localWallTimeToUtcDate,
@@ -63,9 +65,11 @@ import {
   formatCss,
   formatHtml,
   generateColorPalette,
+  generateColorShades,
   minifyCss,
   minifyHtml,
   parseHexColor,
+  suggestAccessibleForeground,
 } from '../../src/utils/tools/webdesign';
 import {
   decodeJwtToken,
@@ -85,7 +89,8 @@ import {
   computeMeetingOverlap,
   settleExpenses,
 } from '../../src/utils/tools/productivity';
-import { parsePageRanges } from '../../src/utils/validation';
+import { formatLocalDateTimeInput, parsePageRanges } from '../../src/utils/validation';
+import { buildZipArchive } from '../../src/utils/zip';
 
 describe('Calculators (Tools 1–10)', () => {
   it('handles percentage math and prevents division by zero', () => {
@@ -299,5 +304,43 @@ describe('Converters, SEO, Web Design, Security & Productivity (Tools 51–100)'
       perPersonTotal: 65,
     });
     expect(calculateSalaryRaise(100000, 10, 40)).toMatchObject({ ok: true, newAnnual: 110000 });
+  });
+
+  it('supports upgraded helpers: PKZIP archive, UUID v7, passphrases, timezones, shades & AA solver', async () => {
+    const zipBlob = buildZipArchive([
+      { name: 'hello.txt', data: new TextEncoder().encode('DigiToolBay ZIP QA') },
+    ]);
+    const zipBytes = new Uint8Array(await zipBlob.arrayBuffer());
+    expect(zipBytes[0]).toBe(0x50); // 'P'
+    expect(zipBytes[1]).toBe(0x4b); // 'K'
+
+    expect(formatLocalDateTimeInput(new Date(2026, 10, 27, 9, 5))).toBe('2026-11-27T09:05');
+    expect(convertTextCase('Hello', 'inverse')).toBe('hELLO');
+    expect(convertTextCase('abcd', 'alternating')).toBe('aBcD');
+
+    const v7s = generateUuids(3, { version: 'v7' });
+    expect(v7s).toHaveLength(3);
+    for (const id of v7s) {
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    }
+
+    const phrase = generateCryptoPassphrase({ wordCount: 5 });
+    expect(phrase.ok).toBe(true);
+    if (phrase.ok) expect(phrase.passphrase.split('-')).toHaveLength(5);
+
+    const zones = getAllTimeZones();
+    expect(zones.length).toBeGreaterThan(50);
+    expect(zones.some((z) => z.id === 'America/New_York')).toBe(true);
+
+    const shades = generateColorShades('#0284c7');
+    expect(shades).toHaveLength(10);
+
+    const fixedFg = suggestAccessibleForeground('#94a3b8', '#ffffff', 4.5);
+    expect(fixedFg).not.toBeNull();
+    if (fixedFg) {
+      const check = calculateContrastRatio(fixedFg, '#ffffff');
+      expect(check.ok).toBe(true);
+      if (check.ok) expect(check.ratio).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

@@ -21,6 +21,7 @@ import {
   createCopyButton,
   createField,
   createInput,
+  createRatioBar,
   createSelect,
   createStatGrid,
   createTextarea,
@@ -54,9 +55,27 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
     ]);
     const valA = createInput('number', '15', 'Value X', { step: 'any' });
     const valB = createInput('number', '240', 'Value Y', { step: 'any' });
+    const fieldA = createField('pct-a', 'Percentage X (%)', valA);
+    const fieldB = createField('pct-b', 'Total Number Y', valB);
+    const lblA = fieldA.querySelector('label')!;
+    const lblB = fieldB.querySelector('label')!;
     const resultText = () => outputWrap.dataset.copyValue || '';
 
+    const syncLabels = () => {
+      if (modeSel.value === 'percent-of') {
+        lblA.textContent = 'Percentage X (%)';
+        lblB.textContent = 'Total Number Y';
+      } else if (modeSel.value === 'what-percent') {
+        lblA.textContent = 'Part Value (X)';
+        lblB.textContent = 'Whole Total (Y)';
+      } else {
+        lblA.textContent = 'Known Part Value (X)';
+        lblB.textContent = 'Known Share (Y%)';
+      }
+    };
+
     const run = () => {
+      syncLabels();
       alert.clear();
       outputWrap.innerHTML = '';
       const a = parseFiniteNumber(valA.value);
@@ -76,18 +95,14 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       outputWrap.append(
         createStatGrid([
           { label: 'Result', value: formatted },
-          { label: 'Formula', value: res.formula },
+          { label: 'Formula Proof', value: res.formula },
         ])
       );
       trackToolEvent('tool_complete', slug);
     };
 
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-3');
-    grid.append(
-      createField('pct-mode', 'Calculation Mode', modeSel),
-      createField('pct-a', 'Value X', valA),
-      createField('pct-b', 'Value Y', valB)
-    );
+    grid.append(createField('pct-mode', 'Calculation Mode', modeSel), fieldA, fieldB);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Calculate', 'primary', run),
@@ -132,6 +147,7 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           { label: 'Percentage Change', value: pctLabel },
           { label: 'Direction', value: dirLabel },
           { label: 'Absolute Difference', value: formatNumber(res.absoluteDiff) },
+          { label: 'Multiplier', value: `${formatNumber(e / s, 4)}×` },
         ])
       );
       trackToolEvent('tool_complete', slug);
@@ -141,6 +157,12 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Calculate Change', 'primary', run),
+      createButton('Swap Values', 'secondary', () => {
+        const t = startInp.value;
+        startInp.value = endInp.value;
+        endInp.value = t;
+        run();
+      }),
       createCopyButton(() => outputWrap.dataset.copyValue || '', slug),
       createButton('Reset', 'secondary', () => {
         startInp.value = '120';
@@ -186,6 +208,11 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           { label: 'Total Saved', value: fmtMoney(res.totalDiscountAmount, code) },
           { label: 'Effective Discount', value: `${formatNumber(res.effectiveDiscountPercent, 2)}%` },
           { label: 'Tax Amount', value: fmtMoney(res.taxAmount, code) },
+        ]),
+        createRatioBar([
+          { label: 'You Pay (pre-tax)', value: res.priceAfterExtra, colorClass: 'bg-sky-500' },
+          { label: 'You Save', value: res.totalDiscountAmount, colorClass: 'bg-emerald-500' },
+          { label: 'Tax', value: res.taxAmount, colorClass: 'bg-amber-500' },
         ])
       );
       trackToolEvent('tool_complete', slug);
@@ -198,6 +225,16 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       createField('disc-pct', 'Primary Discount %', discInp),
       createField('disc-extra', 'Extra Discount %', extraInp),
       createField('disc-tax', 'Tax / GST / VAT %', taxInp)
+    );
+    const presets = el('div', 'mt-3 flex flex-wrap items-center gap-2');
+    presets.append(el('span', 'text-xs font-semibold text-slate-500', 'Quick %:'));
+    [10, 15, 20, 25, 30, 50].forEach((pct) =>
+      presets.append(
+        createButton(`${pct}% off`, 'secondary', () => {
+          discInp.value = String(pct);
+          run();
+        })
+      )
     );
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
@@ -212,7 +249,7 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       })
     );
     [currSel, priceInp, discInp, extraInp, taxInp].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, actions, alert.box, outputWrap);
+    root.append(grid, presets, actions, alert.box, outputWrap);
     run();
     return;
   }
@@ -230,13 +267,19 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
         alert.showError(res.error);
         return;
       }
+      const bornDate = new Date(`${dobInp.value}T00:00:00Z`);
+      const bornWeekday = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(bornDate);
+      const totalMonths = res.years * 12 + res.months;
       const ageLabel = `${res.years} yrs, ${res.months} mos, ${res.days} days`;
       outputWrap.dataset.copyValue = ageLabel;
       outputWrap.append(
         createStatGrid([
           { label: 'Exact Age', value: ageLabel },
-          { label: 'Total Days', value: formatNumber(res.totalDays) },
+          { label: 'Total Months', value: `${formatNumber(totalMonths)} mos ${res.days}d` },
           { label: 'Total Weeks', value: `${formatNumber(res.totalWeeks)} wks ${res.remainingDaysAfterWeeks}d` },
+          { label: 'Total Days', value: formatNumber(res.totalDays) },
+          { label: 'Total Hours', value: formatNumber(res.totalHours) },
+          { label: 'Born On', value: bornWeekday },
           { label: 'Next Birthday In', value: `${res.daysUntilNextBirthday} days` },
         ])
       );
@@ -281,6 +324,9 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           { label: 'Total Days', value: formatNumber(res.totalDays) },
           { label: 'Calendar Breakdown', value: span },
           { label: 'Weeks + Days', value: `${formatNumber(res.weeks)}w ${res.remainderDays}d` },
+          { label: 'Weekdays (Mon–Fri)', value: formatNumber(res.weekdays) },
+          { label: 'Weekend Days', value: formatNumber(res.weekendDays) },
+          { label: 'Total Hours', value: formatNumber(res.totalDays * 24) },
           { label: 'Order Note', value: res.swapped ? 'Dates auto-ordered' : 'Start to End' },
         ])
       );
@@ -301,7 +347,7 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       })
     );
     [startInp, endInp, incCb].forEach((n) => n.addEventListener('change', run));
-    root.append(grid, el('div', 'mt-3'), incWrap, actions, alert.box, outputWrap);
+    root.append(grid, el('div', 'mt-3', ''), incWrap, actions, alert.box, outputWrap);
     run();
     return;
   }
@@ -329,6 +375,7 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           { label: 'Sum', value: formatNumber(res.sum, 4) },
           { label: 'Min / Max', value: `${formatNumber(res.min)} / ${formatNumber(res.max)}` },
           { label: 'Range', value: formatNumber(res.range, 4) },
+          { label: 'Std Dev (Pop)', value: formatNumber(res.stdDevPop, 4) },
         ])
       );
       trackToolEvent('tool_complete', slug);
@@ -353,14 +400,36 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
   if (slug === 'ratio-calculator') {
     const modeSel = createSelect([
       { value: 'simplify', label: 'Simplify Ratio (A : B)' },
-      { value: 'solve', label: 'Solve Proportion (A : B = C : D — leave 1 blank)' },
+      { value: 'solve', label: 'Solve Proportion (A : B = C : D)' },
+    ]);
+    const solveTargetSel = createSelect([
+      { value: 'D', label: 'Solve for D' },
+      { value: 'C', label: 'Solve for C' },
+      { value: 'B', label: 'Solve for B' },
+      { value: 'A', label: 'Solve for A' },
     ]);
     const inA = createInput('number', '1920', 'A', { step: 'any' });
     const inB = createInput('number', '1080', 'B', { step: 'any' });
     const inC = createInput('number', '1280', 'C', { step: 'any' });
-    const inD = createInput('number', '', 'Leave blank to solve', { step: 'any' });
-    const propBox = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
-    propBox.append(createField('rat-c', 'Term C', inC), createField('rat-d', 'Term D', inD));
+    const inD = createInput('number', '', 'Solved value', { step: 'any' });
+    const propBox = el('div', 'space-y-3');
+    const cdGrid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
+    cdGrid.append(createField('rat-c', 'Term C', inC), createField('rat-d', 'Term D', inD));
+    propBox.append(createField('rat-solve-for', 'Target Variable (auto-cleared)', solveTargetSel), cdGrid);
+
+    const syncTargetReadonly = () => {
+      if (modeSel.value !== 'solve') {
+        [inA, inB, inC, inD].forEach((i) => (i.readOnly = false));
+        return;
+      }
+      const map: Record<string, HTMLInputElement> = { A: inA, B: inB, C: inC, D: inD };
+      for (const [k, inp] of Object.entries(map)) {
+        const isTarget = k === solveTargetSel.value;
+        inp.readOnly = isTarget;
+        if (isTarget) inp.value = '';
+        else if (!inp.value) inp.value = k === 'A' ? '16' : k === 'B' ? '9' : k === 'C' ? '1280' : '720';
+      }
+    };
 
     const run = () => {
       alert.clear();
@@ -389,26 +458,38 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           ])
         );
       } else {
+        const tgt = solveTargetSel.value;
         const res = solveProportion(
-          parseFiniteNumber(inA.value),
-          parseFiniteNumber(inB.value),
-          parseFiniteNumber(inC.value),
-          parseFiniteNumber(inD.value)
+          tgt === 'A' ? null : parseFiniteNumber(inA.value),
+          tgt === 'B' ? null : parseFiniteNumber(inB.value),
+          tgt === 'C' ? null : parseFiniteNumber(inC.value),
+          tgt === 'D' ? null : parseFiniteNumber(inD.value)
         );
         if (!res.ok) {
           alert.showError(res.error);
           return;
         }
+        const map: Record<string, HTMLInputElement> = { A: inA, B: inB, C: inC, D: inD };
+        map[res.solvedField].value = String(Number(res.value.toFixed(6)));
         outputWrap.dataset.copyValue = `${res.solvedField} = ${formatNumber(res.value, 6)}`;
         outputWrap.append(
           createStatGrid([
             { label: `Solved ${res.solvedField}`, value: formatNumber(res.value, 6) },
+            { label: 'Full Proportion', value: `${inA.value} : ${inB.value} = ${inC.value} : ${inD.value}` },
           ])
         );
       }
       trackToolEvent('tool_complete', slug);
     };
 
+    solveTargetSel.addEventListener('change', () => {
+      syncTargetReadonly();
+      run();
+    });
+    modeSel.addEventListener('change', () => {
+      syncTargetReadonly();
+      run();
+    });
     const topGrid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
     topGrid.append(createField('rat-a', 'Term A', inA), createField('rat-b', 'Term B', inB));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
@@ -420,11 +501,14 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
         inB.value = '1080';
         inC.value = '1280';
         inD.value = '';
+        solveTargetSel.value = 'D';
+        syncTargetReadonly();
         run();
       })
     );
-    [modeSel, inA, inB, inC, inD].forEach((n) => n.addEventListener('input', run));
-    root.append(createField('rat-mode', 'Mode', modeSel), el('div', 'mt-4'), topGrid, el('div', 'mt-4'), propBox, actions, alert.box, outputWrap);
+    [inA, inB, inC, inD].forEach((n) => n.addEventListener('input', run));
+    root.append(createField('rat-mode', 'Mode', modeSel), el('div', 'mt-4', ''), topGrid, el('div', 'mt-4', ''), propBox, actions, alert.box, outputWrap);
+    syncTargetReadonly();
     run();
     return;
   }
@@ -470,19 +554,26 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
           { label: 'Reduced Fraction', value: fracStr },
           { label: 'Mixed Number', value: mixedStr },
           { label: 'Decimal Value', value: formatNumber(res.decimal, 6) },
+          { label: 'Percentage', value: `${formatNumber(res.decimal * 100, 4)}%` },
         ])
       );
       trackToolEvent('tool_complete', slug);
     };
 
-    const grid = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-5');
-    grid.append(
-      createField('fr-n1', 'Numerator 1', n1),
-      createField('fr-d1', 'Denominator 1', d1),
-      createField('fr-op', 'Operation', opSel),
-      createField('fr-n2', 'Numerator 2', n2),
-      createField('fr-d2', 'Denominator 2', d2)
-    );
+    const frac1 = el('div', 'rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2');
+    frac1.append(createField('fr-n1', 'Numerator 1', n1), el('div', 'h-0.5 bg-slate-400/50 rounded'), createField('fr-d1', 'Denominator 1', d1));
+    const frac2 = el('div', 'rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2');
+    frac2.append(createField('fr-n2', 'Numerator 2', n2), el('div', 'h-0.5 bg-slate-400/50 rounded'), createField('fr-d2', 'Denominator 2', d2));
+
+    const grid = el('div', 'grid grid-cols-1 gap-3 sm:grid-cols-5 items-center');
+    const f1Wrap = el('div', 'sm:col-span-2');
+    f1Wrap.append(frac1);
+    const opWrap = el('div', 'sm:col-span-1');
+    opWrap.append(createField('fr-op', 'Operation', opSel));
+    const f2Wrap = el('div', 'sm:col-span-2');
+    f2Wrap.append(frac2);
+    grid.append(f1Wrap, opWrap, f2Wrap);
+
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Calculate Fraction', 'primary', run),
@@ -506,19 +597,36 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
     const currSel = createSelect(Object.keys(CURRENCIES).map((c) => ({ value: c, label: `${c} (${CURRENCIES[c]})` })), 'USD');
     const principalInp = createInput('number', '250000', 'Loan amount', { step: '100', min: '1' });
     const rateInp = createInput('number', '6.8', 'Annual interest %', { step: '0.1', min: '0', max: '100' });
-    const tenureInp = createInput('number', '180', 'Tenure in months', { step: '1', min: '1', max: '600' });
+    const tenureInp = createInput('number', '180', 'Tenure', { step: '1', min: '1', max: '600' });
+    const tenureUnitSel = createSelect([
+      { value: 'months', label: 'Months' },
+      { value: 'years', label: 'Years' },
+    ], 'months');
+
+    tenureUnitSel.addEventListener('change', () => {
+      const val = parseFiniteNumber(tenureInp.value) || 1;
+      if (tenureUnitSel.value === 'years') {
+        tenureInp.value = String(Math.max(1, Math.round((val / 12) * 10) / 10));
+        tenureInp.max = '50';
+      } else {
+        tenureInp.value = String(Math.max(1, Math.round(val * 12)));
+        tenureInp.max = '600';
+      }
+      run();
+    });
 
     const run = () => {
       alert.clear();
       outputWrap.innerHTML = '';
       const p = parseFiniteNumber(principalInp.value);
       const r = parseFiniteNumber(rateInp.value);
-      const t = parseFiniteNumber(tenureInp.value);
-      if (p === null || r === null || t === null) {
-        alert.showError('Enter loan principal, annual interest rate, and tenure in months.');
+      const rawT = parseFiniteNumber(tenureInp.value);
+      if (p === null || r === null || rawT === null) {
+        alert.showError('Enter loan principal, annual interest rate, and tenure.');
         return;
       }
-      const res = calculateEmi(p, r, Math.round(t));
+      const months = tenureUnitSel.value === 'years' ? Math.round(rawT * 12) : Math.round(rawT);
+      const res = calculateEmi(p, r, months);
       if (!res.ok) {
         alert.showError(res.error);
         return;
@@ -528,15 +636,19 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       outputWrap.append(
         createStatGrid([
           { label: 'Monthly EMI', value: fmtMoney(res.monthlyEmi, code) },
+          { label: 'Principal Loan', value: fmtMoney(p, code) },
           { label: 'Total Interest', value: fmtMoney(res.totalInterest, code) },
           { label: 'Total Payment', value: fmtMoney(res.totalPayment, code) },
-          { label: 'Assumed Method', value: 'Monthly reducing balance' },
+        ]),
+        createRatioBar([
+          { label: 'Principal', value: p, colorClass: 'bg-sky-500' },
+          { label: 'Total Interest', value: res.totalInterest, colorClass: 'bg-amber-500' },
         ])
       );
 
-      const tblWrap = el('div', 'overflow-x-auto rounded-xl border border-slate-200');
+      const tblWrap = el('div', 'overflow-x-auto rounded-xl border border-slate-200 max-h-80');
       const tbl = el('table', 'min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm');
-      const thead = el('thead', 'bg-slate-50 font-semibold text-slate-700');
+      const thead = el('thead', 'bg-slate-50 font-semibold text-slate-700 sticky top-0');
       const trH = el('tr');
       ['Year', 'Principal Paid', 'Interest Paid', 'Ending Balance'].forEach((h) =>
         trH.append(el('th', 'px-3 py-2.5', h))
@@ -562,12 +674,14 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug);
     };
 
+    const tenureRow = el('div', 'grid grid-cols-2 gap-2');
+    tenureRow.append(tenureInp, tenureUnitSel);
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4');
     grid.append(
       createField('emi-curr', 'Currency', currSel),
       createField('emi-prin', 'Loan Principal', principalInp),
       createField('emi-rate', 'Annual Interest Rate (%)', rateInp),
-      createField('emi-ten', 'Loan Tenure (Months)', tenureInp)
+      createField('emi-ten', 'Loan Tenure', tenureRow)
     );
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
@@ -576,6 +690,7 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       createButton('Reset', 'secondary', () => {
         principalInp.value = '250000';
         rateInp.value = '6.8';
+        tenureUnitSel.value = 'months';
         tenureInp.value = '180';
         run();
       })
@@ -624,12 +739,17 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
         { label: 'Total Contributed', value: fmtMoney(res.totalContributed, code) },
         { label: 'Compound Interest', value: fmtMoney(res.totalInterest, code) },
         { label: 'Compounding', value: freqSel.selectedOptions[0]?.textContent || 'Monthly' },
+      ]),
+      createRatioBar([
+        { label: 'Starting Principal', value: p, colorClass: 'bg-sky-500' },
+        { label: 'Monthly Deposits', value: Math.max(0, res.totalContributed - p), colorClass: 'bg-indigo-500' },
+        { label: 'Compound Growth', value: res.totalInterest, colorClass: 'bg-emerald-500' },
       ])
     );
 
-    const tblWrap = el('div', 'overflow-x-auto rounded-xl border border-slate-200');
+    const tblWrap = el('div', 'overflow-x-auto rounded-xl border border-slate-200 max-h-80');
     const tbl = el('table', 'min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm');
-    const thead = el('thead', 'bg-slate-50 font-semibold text-slate-700');
+    const thead = el('thead', 'bg-slate-50 font-semibold text-slate-700 sticky top-0');
     const trH = el('tr');
     ['Year', 'Total Contributed', 'Interest Earned', 'Ending Balance'].forEach((h) =>
       trH.append(el('th', 'px-3 py-2.5', h))

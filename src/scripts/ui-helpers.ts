@@ -28,6 +28,7 @@ export function createAlertBox(): {
   box: HTMLDivElement;
   showError: (msg: string) => void;
   showSuccess: (msg: string) => void;
+  showInfo: (msg: string) => void;
   clear: () => void;
 } {
   const box = el('div', 'hidden rounded-xl border px-4 py-3 text-sm font-medium');
@@ -42,6 +43,10 @@ export function createAlertBox(): {
     },
     showSuccess(msg: string) {
       box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800';
+      box.textContent = msg;
+    },
+    showInfo(msg: string) {
+      box.className = 'rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-800';
       box.textContent = msg;
     },
     clear() {
@@ -167,14 +172,33 @@ export function triggerBlobDownload(blob: Blob, filename: string, slug?: string,
 export function createStatGrid(items: Array<{ label: string; value: string }>): HTMLDivElement {
   const grid = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4');
   for (const item of items) {
-    const card = el('div', 'rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 min-w-0');
+    const card = el('div', 'rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 min-w-0 transition-colors hover:border-sky-400/50');
     card.append(
       el('p', 'text-xs font-medium text-slate-500 truncate', item.label),
-      el('p', 'mt-1 text-lg font-bold text-slate-900 dtb-tabular break-words', item.value)
+      el('p', 'mt-1 text-base sm:text-lg font-bold text-slate-900 dtb-tabular break-words', item.value)
     );
     grid.append(card);
   }
   return grid;
+}
+
+export function createRatioBar(segments: Array<{ label: string; value: number; colorClass: string }>): HTMLDivElement {
+  const total = segments.reduce((s, seg) => s + Math.max(0, seg.value), 0);
+  const wrap = el('div', 'rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2');
+  const track = el('div', 'flex h-3 w-full overflow-hidden rounded-full bg-slate-200 dtb-preserve-colors');
+  const legend = el('div', 'flex flex-wrap gap-4 text-xs');
+  for (const seg of segments) {
+    const pct = total > 0 ? Math.max(0, (seg.value / total) * 100) : 0;
+    const bar = el('div', `${seg.colorClass} h-full transition-all duration-300 dtb-preserve-colors`);
+    bar.style.width = `${pct.toFixed(2)}%`;
+    track.append(bar);
+    const dotRow = el('span', 'inline-flex items-center gap-1.5 text-slate-700');
+    const dot = el('span', `h-2.5 w-2.5 rounded-full ${seg.colorClass} dtb-preserve-colors`);
+    dotRow.append(dot, el('span', '', `${seg.label} (${pct.toFixed(1)}%)`));
+    legend.append(dotRow);
+  }
+  wrap.append(track, legend);
+  return wrap;
 }
 
 export function createDropzone(options: {

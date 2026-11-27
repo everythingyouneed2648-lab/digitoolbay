@@ -1,5 +1,6 @@
 import { buildChunkGroups, PDF_PAGE_PRESETS, parseSplitGroups } from '../../utils/tools/pdf';
 import { formatBytes, parsePageRanges, sanitizeFilename } from '../../utils/validation';
+import { buildZipArchive } from '../../utils/zip';
 import {
   createAlertBox,
   createButton,
@@ -42,9 +43,16 @@ function friendlyPdfError(err: unknown): string {
 }
 
 export function mountPdfTool(slug: string, root: HTMLElement): void {
+  // Warm PDF runtime bundle asynchronously while user chooses files
+  if (slug !== 'pdf-pages-to-png') void loadPdfLib();
   const alert = createAlertBox();
-  const statusLine = el('p', 'hidden text-xs font-medium text-sky-700');
+  const statusLine = el('p', 'hidden text-xs font-medium text-sky-500');
   const stageWrap = el('div', 'mt-5 space-y-4');
+  let activeUrls: string[] = [];
+  const clearUrls = () => {
+    activeUrls.forEach((u) => URL.revokeObjectURL(u));
+    activeUrls = [];
+  };
 
   const setProgress = (msg: string | null) => {
     if (!msg) {
@@ -59,9 +67,22 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
   if (slug === 'merge-pdf') {
     const queue: Array<{ file: File; bytes: Uint8Array; pageCount: number }> = [];
     const listWrap = el('div', 'space-y-2');
+    const summaryBar = el('div', '');
 
     const renderQueue = () => {
       listWrap.innerHTML = '';
+      summaryBar.innerHTML = '';
+      if (queue.length > 0) {
+        const totPages = queue.reduce((s, q) => s + q.pageCount, 0);
+        const totBytes = queue.reduce((s, q) => s + q.file.size, 0);
+        summaryBar.append(
+          createStatGrid([
+            { label: 'Queued PDFs', value: String(queue.length) },
+            { label: 'Combined Pages', value: String(totPages) },
+            { label: 'Total Input Size', value: formatBytes(totBytes) },
+          ])
+        );
+      }
       queue.forEach((item, idx) => {
         const row = el('div', 'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm');
         const info = el('div', 'min-w-0');
@@ -121,7 +142,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       accept: 'application/pdf,.pdf',
       multiple: true,
       label: 'Drop multiple PDF files here or click to add',
-      hint: 'Up to 50 MB per file — merged locally via pdf-lib',
+      hint: 'Up to 50 MB per file — merged locally via pdf-lib with zero daily caps',
       onFiles: async (files) => {
         alert.clear();
         setProgress('Reading PDF page counts...');
@@ -153,7 +174,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(dz.root, statusLine, alert.box, el('div', 'mt-4'), listWrap, actions);
+    root.append(dz.root, statusLine, alert.box, el('div', 'mt-4', ''), summaryBar, el('div', 'mt-3', ''), listWrap, actions);
     return;
   }
 
@@ -165,21 +186,35 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       { value: 'letter', label: 'US Letter Auto-Fit' },
       { value: 'original', label: 'Match Each Image Size' },
     ]);
+    const marginSel = createSelect([
+      { value: '24', label: 'Standard Margin (24 pt)' },
+      { value: '0', label: 'Borderless (0 pt)' },
+      { value: '48', label: 'Wide Margin (48 pt)' },
+    ]);
 
     const renderList = () => {
       listWrap.innerHTML = '';
       images.forEach((item, idx) => {
         const card = el('div', 'rounded-xl border border-slate-200 bg-white p-2.5 text-center space-y-2');
-        const img = el('img', 'mx-auto h-24 w-full object-contain rounded bg-slate-50');
+        const img = el('img', 'mx-auto h-24 w-full object-contain rounded bg-slate-50 dtb-preserve-colors');
         img.src = item.dataUrl;
         img.alt = item.file.name;
         const row = el('div', 'flex justify-center gap-1');
+        const leftBtn = createButton('←', 'secondary', () => {
+          if (idx === 0) return;
+          [images[idx - 1], images[idx]] = [images[idx], images[idx - 1]];
+          renderList();
+        });
+        leftBtn.disabled = idx === 0;
+        const rightBtn = createButton('→', 'secondary', () => {
+          if (idx === images.length - 1) return;
+          [images[idx + 1], images[idx]] = [images[idx], images[idx + 1]];
+          renderList();
+        });
+        rightBtn.disabled = idx === images.length - 1;
         row.append(
-          createButton('←', 'secondary', () => {
-            if (idx === 0) return;
-            [images[idx - 1], images[idx]] = [images[idx], images[idx - 1]];
-            renderList();
-          }),
+          leftBtn,
+          rightBtn,
           createButton('×', 'danger', () => {
             images.splice(idx, 1);
             renderList();
@@ -197,27 +232,30 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       try {
         const { PDFDocument } = await loadPdfLib();
         const doc = await PDFDocument.create();
+        const margin = Number(marginSel.value) || 0;
         for (const item of images) {
-          const imgEl = new Image();
-          await new Promise<void>((res, rej) => {
-            imgEl.onload = () => res();
-            imgEl.onerror = () => rej(new Error(`Could not decode ${item.file.name}`));
-            imgEl.src = item.dataUrl;
-          });
-          // Re-encode via Canvas to PNG/JPEG bytes so WebP/GIF/SVG are seamlessly supported
-          const c = document.createElement('canvas');
-          c.width = imgEl.naturalWidth || 800;
-          c.height = imgEl.naturalHeight || 600;
-          const ctx = c.getContext('2d')!;
-          const isJpg = item.file.type === 'image/jpeg';
-          if (isJpg) {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, c.width, c.height);
+          let embedded;
+          if (item.file.type === 'image/jpeg') {
+            const rawBytes = new Uint8Array(await item.file.arrayBuffer());
+            embedded = await doc.embedJpg(rawBytes);
+          } else {
+            const imgEl = new Image();
+            await new Promise<void>((res, rej) => {
+              imgEl.onload = () => res();
+              imgEl.onerror = () => rej(new Error(`Could not decode ${item.file.name}`));
+              imgEl.src = item.dataUrl;
+            });
+            const c = document.createElement('canvas');
+            c.width = imgEl.naturalWidth || 800;
+            c.height = imgEl.naturalHeight || 600;
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(imgEl, 0, 0);
+            const blob = await new Promise<Blob>((res, rej) =>
+              c.toBlob((b) => (b ? res(b) : rej(new Error(`Failed to encode ${item.file.name}`))), 'image/png')
+            );
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            embedded = await doc.embedPng(bytes);
           }
-          ctx.drawImage(imgEl, 0, 0);
-          const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), isJpg ? 'image/jpeg' : 'image/png', 0.92));
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          const embedded = isJpg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
 
           if (sizeSel.value === 'original') {
             const page = doc.addPage([embedded.width, embedded.height]);
@@ -228,7 +266,6 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
             const pw = landscape ? preset.height : preset.width;
             const ph = landscape ? preset.width : preset.height;
             const page = doc.addPage([pw, ph]);
-            const margin = 24;
             const scale = Math.min((pw - margin * 2) / embedded.width, (ph - margin * 2) / embedded.height);
             const dw = embedded.width * scale;
             const dh = embedded.height * scale;
@@ -267,6 +304,8 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       onError: (m) => alert.showError(m),
     });
 
+    const opts = el('div', 'mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2');
+    opts.append(createField('i2p-size', 'Page Layout', sizeSel), createField('i2p-margin', 'Margin', marginSel));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Create & Download PDF', 'primary', () => void buildPdf()),
@@ -277,7 +316,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(dz.root, el('div', 'mt-4'), createField('i2p-size', 'Page Layout', sizeSel), statusLine, alert.box, el('div', 'mt-4'), listWrap, actions);
+    root.append(dz.root, opts, statusLine, alert.box, el('div', 'mt-4', ''), listWrap, actions);
     return;
   }
 
@@ -296,6 +335,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
     onFiles: async (files) => {
       alert.clear();
       stageWrap.innerHTML = '';
+      clearUrls();
       setProgress('Loading PDF...');
       try {
         const f = files[0];
@@ -328,6 +368,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
   async function onPdfLoaded(doc: import('pdf-lib').PDFDocument, bytes: Uint8Array, file: File) {
     controlsBox.innerHTML = '';
     stageWrap.innerHTML = '';
+    clearUrls();
     const baseName = sanitizeFilename(file.name);
 
     if (slug === 'view-pdf-metadata') {
@@ -350,7 +391,27 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         r.append(el('span', 'font-semibold text-slate-700', k), el('span', 'dtb-mono text-slate-900 break-all', v));
         card.append(r);
       }
-      stageWrap.append(card);
+      const stripBtn = createButton('Strip Metadata & Download Clean PDF', 'primary', async () => {
+        try {
+          setProgress('Removing PDF Info dictionary fields...');
+          const { PDFDocument } = await loadPdfLib();
+          const cleanDoc = await PDFDocument.load(bytes);
+          cleanDoc.setTitle('');
+          cleanDoc.setAuthor('');
+          cleanDoc.setSubject('');
+          cleanDoc.setKeywords([]);
+          cleanDoc.setCreator('');
+          cleanDoc.setProducer('');
+          const out = await cleanDoc.save();
+          triggerBlobDownload(new Blob([out as BlobPart], { type: 'application/pdf' }), `${baseName}-clean-metadata.pdf`, slug, 'pdf');
+          alert.showSuccess('Metadata fields cleared and clean PDF downloaded.');
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
+        } finally {
+          setProgress(null);
+        }
+      });
+      stageWrap.append(card, stripBtn);
       trackToolEvent('tool_complete', slug);
       return;
     }
@@ -362,6 +423,23 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         { value: 'ranges', label: 'Split by custom semicolon groups (e.g. 1-2; 3-4)' },
       ]);
       const specInp = createInput('text', '2', 'Chunk size or semicolon ranges');
+      const specField = createField('sp-spec', 'Chunk Size / Page Groups', specInp);
+      const syncSpecVis = () => {
+        specField.classList.toggle('hidden', modeSel.value === 'every');
+        const lbl = specField.querySelector('label')!;
+        if (modeSel.value === 'chunks') {
+          lbl.textContent = 'Pages per Chunk (N)';
+          specInp.placeholder = 'e.g. 2';
+          if (!/^\d+$/.test(specInp.value.trim())) specInp.value = '2';
+        } else if (modeSel.value === 'ranges') {
+          lbl.textContent = 'Semicolon Page Groups';
+          specInp.placeholder = 'e.g. 1-2; 3-4';
+          if (/^\d+$/.test(specInp.value.trim()) && pageCount >= 2) specInp.value = `1-${Math.ceil(pageCount / 2)}; ${Math.min(pageCount, Math.ceil(pageCount / 2) + 1)}-${pageCount}`;
+        }
+      };
+      modeSel.addEventListener('change', syncSpecVis);
+      syncSpecVis();
+
       const run = async () => {
         alert.clear();
         stageWrap.innerHTML = '';
@@ -381,6 +459,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         try {
           const { PDFDocument } = await loadPdfLib();
           const src = await PDFDocument.load(bytes);
+          const zipItems: Array<{ name: string; data: Uint8Array }> = [];
           const grid = el('div', 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3');
           for (let i = 0; i < groups.length; i++) {
             const g = groups[i];
@@ -388,29 +467,75 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
             const copied = await outDoc.copyPages(src, g.map((p) => p - 1));
             copied.forEach((p) => outDoc.addPage(p));
             const outBytes = await outDoc.save();
+            const fname = `${baseName}-part-${i + 1}.pdf`;
+            zipItems.push({ name: fname, data: outBytes });
             const blob = new Blob([outBytes as BlobPart], { type: 'application/pdf' });
             const label = `Part ${i + 1} (pages ${g.join(', ')})`;
             const row = el('div', 'flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs');
             row.append(
               el('span', 'font-semibold text-slate-800 truncate', label),
               createButton('Download', 'secondary', () =>
-                triggerBlobDownload(blob, `${baseName}-part-${i + 1}.pdf`, slug, 'pdf')
+                triggerBlobDownload(blob, fname, slug, 'pdf')
               )
             );
             grid.append(row);
           }
-          stageWrap.append(grid);
+          const zipBtn = createButton(`Download All ${groups.length} PDFs (.zip)`, 'primary', () => {
+            triggerBlobDownload(buildZipArchive(zipItems), `${baseName}-split.zip`, slug, 'zip');
+          });
+          stageWrap.append(zipBtn, grid);
           trackToolEvent('tool_complete', slug);
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
         } finally {
           setProgress(null);
         }
       };
-      controlsBox.append(createField('sp-mode', 'Split Method', modeSel), createField('sp-spec', 'Chunk Size / Page Groups', specInp), createButton('Split PDF', 'primary', () => void run()));
+      controlsBox.append(createField('sp-mode', 'Split Method', modeSel), specField, createButton('Split PDF', 'primary', () => void run()));
       return;
     }
 
     if (slug === 'extract-pdf-pages') {
       const rangeInp = createInput('text', pageCount >= 2 ? '1-2' : '1', 'e.g. 1-3, 5');
+      const selected = new Set<number>(pageCount >= 2 ? [1, 2] : [1]);
+      const thumbGrid = el('div', 'grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6');
+
+      const syncInputFromSet = () => {
+        rangeInp.value = [...selected].sort((a, b) => a - b).join(', ');
+      };
+
+      const renderClickableThumbs = async () => {
+        try {
+          const pdfjs = await loadPdfJs();
+          const pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+          const limit = Math.min(pageCount, 24);
+          for (let p = 1; p <= limit; p++) {
+            const page = await pdfDoc.getPage(p);
+            const vp = page.getViewport({ scale: 0.25 });
+            const c = document.createElement('canvas');
+            c.width = Math.round(vp.width);
+            c.height = Math.round(vp.height);
+            await page.render({ canvasContext: c.getContext('2d')!, canvas: c, viewport: vp }).promise;
+            const btn = el('button', `rounded-xl border p-2 text-center transition-all ${selected.has(p) ? 'border-sky-500 ring-2 ring-sky-500/30 bg-sky-50' : 'border-slate-200 bg-white'}`);
+            btn.type = 'button';
+            const img = el('img', 'mx-auto h-20 w-full object-contain rounded bg-white dtb-preserve-colors');
+            img.src = c.toDataURL('image/png');
+            img.alt = `Page ${p}`;
+            btn.append(img, el('p', 'mt-1 text-[11px] font-semibold text-slate-800', `Page ${p}`));
+            btn.addEventListener('click', () => {
+              if (selected.has(p)) selected.delete(p);
+              else selected.add(p);
+              btn.className = `rounded-xl border p-2 text-center transition-all ${selected.has(p) ? 'border-sky-500 ring-2 ring-sky-500/30 bg-sky-50' : 'border-slate-200 bg-white'}`;
+              syncInputFromSet();
+            });
+            thumbGrid.append(btn);
+          }
+        } catch {
+          // fallback cleanly to text range input if thumbnail preview unavailable
+        }
+      };
+      void renderClickableThumbs();
+
       const run = async () => {
         alert.clear();
         const parsed = parsePageRanges(rangeInp.value, pageCount);
@@ -426,11 +551,13 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
           triggerBlobDownload(new Blob([outBytes as BlobPart], { type: 'application/pdf' }), `${baseName}-extracted.pdf`, slug, 'pdf');
           alert.showSuccess(`Extracted ${parsed.pages.length} page(s).`);
           trackToolEvent('tool_complete', slug);
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
         } finally {
           setProgress(null);
         }
       };
-      controlsBox.append(createField('ex-pages', `Pages to Extract (1–${pageCount})`, rangeInp), createButton('Extract & Download PDF', 'primary', () => void run()));
+      controlsBox.append(thumbGrid, createField('ex-pages', `Pages to Extract (1–${pageCount})`, rangeInp), createButton('Extract & Download PDF', 'primary', () => void run()));
       return;
     }
 
@@ -441,6 +568,31 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         { value: '270', label: '270° (90° Counter-Clockwise)' },
       ]);
       const pagesInp = createInput('text', `1-${pageCount}`, `e.g. 1-${pageCount} or 2, 4`);
+      const previewCard = el('div', 'rounded-xl border border-slate-200 bg-slate-50 p-4 text-center space-y-2');
+      const previewImg = el('img', 'mx-auto h-36 object-contain rounded border border-slate-200 bg-white transition-transform duration-300 dtb-preserve-colors');
+      previewImg.alt = 'Page 1 rotation preview';
+      previewCard.append(el('p', 'text-xs font-semibold text-slate-600', 'Live Rotation Preview (Page 1)'), previewImg);
+
+      const syncPreview = () => {
+        previewImg.style.transform = `rotate(${Number(degSel.value)}deg)`;
+      };
+      degSel.addEventListener('change', syncPreview);
+      syncPreview();
+
+      void (async () => {
+        try {
+          const pdfjs = await loadPdfJs();
+          const pdfDoc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+          const p1 = await pdfDoc.getPage(1);
+          const vp = p1.getViewport({ scale: 0.35 });
+          const c = document.createElement('canvas');
+          c.width = Math.round(vp.width);
+          c.height = Math.round(vp.height);
+          await p1.render({ canvasContext: c.getContext('2d')!, canvas: c, viewport: vp }).promise;
+          previewImg.src = c.toDataURL('image/png');
+        } catch {}
+      })();
+
       const run = async () => {
         alert.clear();
         const parsed = parsePageRanges(pagesInp.value, pageCount);
@@ -460,11 +612,14 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
           triggerBlobDownload(new Blob([outBytes as BlobPart], { type: 'application/pdf' }), `${baseName}-rotated.pdf`, slug, 'pdf');
           alert.showSuccess(`Rotated ${new Set(parsed.pages).size} page(s) by ${delta}° and saved.`);
           trackToolEvent('tool_complete', slug);
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
         } finally {
           setProgress(null);
         }
       };
       controlsBox.append(
+        previewCard,
         createField('rot-deg', 'Rotation Angle', degSel),
         createField('rot-pages', `Pages to Rotate (1–${pageCount})`, pagesInp),
         createButton('Rotate & Download PDF', 'primary', () => void run())
@@ -483,6 +638,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       const renderNow = async () => {
         alert.clear();
         stageWrap.innerHTML = '';
+        clearUrls();
         const parsed = parsePageRanges(pagesInp.value, pageCount);
         if (!parsed.ok) return alert.showError(parsed.error);
         setProgress('Rendering PDF pages on local Canvas...');
@@ -491,8 +647,12 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
           const task = pdfjs.getDocument({ data: new Uint8Array(bytes) });
           const pdfDoc = await task.promise;
           const scale = Number(scaleSel.value);
+          const uniquePages = Array.from(new Set(parsed.pages));
+          const zipItems: Array<{ name: string; data: Uint8Array }> = [];
           const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
-          for (const pNum of Array.from(new Set(parsed.pages))) {
+          for (let i = 0; i < uniquePages.length; i++) {
+            const pNum = uniquePages[i];
+            setProgress(`Rendering page ${pNum} (${i + 1}/${uniquePages.length})...`);
             const page = await pdfDoc.getPage(pNum);
             const vp = page.getViewport({ scale });
             const canvas = document.createElement('canvas');
@@ -500,20 +660,32 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
             canvas.height = Math.round(vp.height);
             const ctx = canvas.getContext('2d')!;
             await page.render({ canvasContext: ctx, canvas, viewport: vp }).promise;
-            const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/png'));
+            const blob = await new Promise<Blob>((res, rej) =>
+              canvas.toBlob((b) => (b ? res(b) : rej(new Error(`Failed to render page ${pNum}`))), 'image/png')
+            );
+            const fname = `${baseName}-page-${pNum}.png`;
+            zipItems.push({ name: fname, data: new Uint8Array(await blob.arrayBuffer()) });
             const url = URL.createObjectURL(blob);
+            activeUrls.push(url);
             const card = el('div', 'rounded-xl border border-slate-200 bg-white p-3 space-y-2');
-            const img = el('img', 'w-full max-h-72 object-contain rounded border border-slate-100 bg-slate-50');
+            const img = el('img', 'w-full max-h-72 object-contain rounded border border-slate-100 bg-slate-50 dtb-preserve-colors');
             img.src = url;
             img.alt = `Rendered PDF page ${pNum}`;
             card.append(
               img,
               el('p', 'text-xs font-semibold text-slate-700', `Page ${pNum} (${canvas.width} × ${canvas.height} px · ${formatBytes(blob.size)})`),
               createButton(`Download Page ${pNum} PNG`, 'secondary', () =>
-                triggerBlobDownload(blob, `${baseName}-page-${pNum}.png`, slug, 'png')
+                triggerBlobDownload(blob, fname, slug, 'png')
               )
             );
             grid.append(card);
+          }
+          if (zipItems.length > 1) {
+            stageWrap.append(
+              createButton(`Download All ${zipItems.length} PNGs (.zip)`, 'primary', () => {
+                triggerBlobDownload(buildZipArchive(zipItems), `${baseName}-pages-png.zip`, slug, 'zip');
+              })
+            );
           }
           stageWrap.append(grid);
           trackToolEvent('tool_complete', slug, { format: 'png' });
@@ -581,6 +753,8 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
           triggerBlobDownload(new Blob([out as BlobPart], { type: 'application/pdf' }), `${baseName}-numbered.pdf`, slug, 'pdf');
           alert.showSuccess('Added page numbers and downloaded PDF.');
           trackToolEvent('tool_complete', slug);
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
         } finally {
           setProgress(null);
         }
@@ -602,7 +776,11 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
       const angleInp = createInput('number', '45', 'Angle degrees', { min: '-90', max: '90', step: '5' });
       const sizeInp = createInput('number', '44', 'Font size', { min: '12', max: '120' });
       const colorInp = createInput('color', '#dc2626');
-      colorInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1';
+      colorInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1 dtb-preserve-colors';
+      const layoutSel = createSelect([
+        { value: 'center', label: 'Centered Single Stamp' },
+        { value: 'tiled', label: 'Tiled Repeated Pattern' },
+      ]);
 
       const run = async () => {
         alert.clear();
@@ -618,34 +796,51 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
           const b = parseInt(hex.slice(4, 6), 16) / 255;
           const size = Math.max(12, Math.min(120, Number(sizeInp.value) || 44));
           const opacity = Math.max(0.05, Math.min(0.95, Number(opacityInp.value) || 0.25));
-          const angle = Number(angleInp.value) || 45;
+          const angle = Number(angleInp.value) || 0;
+          const rad = (angle * Math.PI) / 180;
           const wmText = textInp.value.trim();
 
           for (const p of targetDoc.getPages()) {
             const { width, height } = p.getSize();
             const tw = font.widthOfTextAtSize(wmText, size);
-            p.drawText(wmText, {
-              x: Math.max(20, (width - tw * Math.cos((angle * Math.PI) / 180)) / 2),
-              y: height / 2,
-              size,
-              font,
-              color: rgb(r, g, b),
-              opacity,
-              rotate: degrees(angle),
-            });
+            const th = size * 0.7;
+            if (layoutSel.value === 'tiled') {
+              const stepX = Math.max(160, tw + 70);
+              const stepY = Math.max(140, size * 3.2);
+              for (let y = 40; y < height; y += stepY) {
+                for (let x = 20; x < width; x += stepX) {
+                  p.drawText(wmText, { x, y, size: Math.max(12, size * 0.65), font, color: rgb(r, g, b), opacity, rotate: degrees(angle) });
+                }
+              }
+            } else {
+              const cx = width / 2 - (tw / 2) * Math.cos(rad) + (th / 2) * Math.sin(rad);
+              const cy = height / 2 - (tw / 2) * Math.sin(rad) - (th / 2) * Math.cos(rad);
+              p.drawText(wmText, {
+                x: cx,
+                y: cy,
+                size,
+                font,
+                color: rgb(r, g, b),
+                opacity,
+                rotate: degrees(angle),
+              });
+            }
           }
           const out = await targetDoc.save();
           triggerBlobDownload(new Blob([out as BlobPart], { type: 'application/pdf' }), `${baseName}-watermarked.pdf`, slug, 'pdf');
           alert.showSuccess('Applied watermark and downloaded PDF.');
           trackToolEvent('tool_complete', slug);
+        } catch (err) {
+          alert.showError(friendlyPdfError(err));
         } finally {
           setProgress(null);
         }
       };
 
-      const grid = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-5');
+      const grid = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6');
       grid.append(
         createField('wm-txt', 'Text', textInp),
+        createField('wm-lay', 'Layout', layoutSel),
         createField('wm-op', 'Opacity', opacityInp),
         createField('wm-ang', 'Angle (°)', angleInp),
         createField('wm-sz', 'Font Size', sizeInp),
@@ -666,7 +861,7 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         const card = el('div', 'rounded-xl border border-slate-200 bg-white p-3 space-y-2 text-center');
         const thumbSrc = thumbCache.get(origPage);
         if (thumbSrc) {
-          const img = el('img', 'mx-auto h-32 w-full object-contain rounded border border-slate-100 bg-slate-50');
+          const img = el('img', 'mx-auto h-32 w-full object-contain rounded border border-slate-100 bg-slate-50 dtb-preserve-colors');
           img.src = thumbSrc;
           img.alt = `Original page ${origPage}`;
           card.append(img);
@@ -709,6 +904,8 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         await page.render({ canvasContext: c.getContext('2d')!, canvas: c, viewport: vp }).promise;
         thumbCache.set(p, c.toDataURL('image/png'));
       }
+    } catch (err) {
+      alert.showError(friendlyPdfError(err));
     } finally {
       setProgress(null);
     }
@@ -727,6 +924,8 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
         triggerBlobDownload(new Blob([out as BlobPart], { type: 'application/pdf' }), `${baseName}-reordered.pdf`, slug, 'pdf');
         alert.showSuccess(`Saved reordered ${order.length}-page PDF.`);
         trackToolEvent('tool_complete', slug);
+      } catch (err) {
+        alert.showError(friendlyPdfError(err));
       } finally {
         setProgress(null);
       }
@@ -749,5 +948,5 @@ export function mountPdfTool(slug: string, root: HTMLElement): void {
 
   void activeFile;
   void activeBytes;
-  root.append(dz.root, statusLine, alert.box, el('div', 'mt-4'), infoBar, el('div', 'mt-4'), controlsBox, stageWrap);
+  root.append(dz.root, statusLine, alert.box, el('div', 'mt-4', ''), infoBar, el('div', 'mt-4', ''), controlsBox, stageWrap);
 }

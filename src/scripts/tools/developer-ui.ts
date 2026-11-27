@@ -6,6 +6,7 @@ import {
   encodeHtmlEntities,
   encodeUrlText,
   formatJson,
+  generateCryptoPassphrase,
   generateCryptoPassword,
   generateUuids,
   hashText,
@@ -13,7 +14,7 @@ import {
   parseUnixTimestamp,
   testRegex,
 } from '../../utils/tools/developer';
-import { formatBytes, formatNumber } from '../../utils/validation';
+import { formatBytes, formatLocalDateTimeInput, formatNumber } from '../../utils/validation';
 import {
   createAlertBox,
   createButton,
@@ -45,6 +46,17 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     ]);
     const { wrap: sortW, input: sortCb } = createCheckbox('Sort object keys alphabetically', false);
 
+    const fileInp = document.createElement('input');
+    fileInp.type = 'file';
+    fileInp.accept = '.json,application/json';
+    fileInp.className = 'sr-only';
+    fileInp.addEventListener('change', async () => {
+      const f = fileInp.files?.[0];
+      if (!f) return;
+      inTa.value = await f.text();
+      run();
+    });
+
     const run = () => {
       alert.clear();
       const indent = indentSel.value === 'tab' ? '\t' : Number(indentSel.value);
@@ -67,6 +79,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Format & Validate', 'primary', run),
+      createButton('Load .json File', 'secondary', () => fileInp.click()),
       createCopyButton(() => outTa.value, slug),
       createButton('Download .json', 'secondary', () => {
         if (!outTa.value) return;
@@ -78,7 +91,8 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(grid, opts, actions, alert.box);
+    [indentSel, sortCb].forEach((n) => n.addEventListener('change', run));
+    root.append(fileInp, grid, opts, actions, alert.box);
     run();
     return;
   }
@@ -128,6 +142,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
+    inTa.addEventListener('input', run);
     root.append(grid, actions, alert.box, outputWrap);
     run();
     return;
@@ -139,8 +154,10 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const outTa = createTextarea(6, 'Output...', true);
     outTa.readOnly = true;
     const { wrap: urlSafeW, input: urlSafeCb } = createCheckbox('Use URL-safe Base64URL (- and _, no = padding) when encoding', false);
+    let lastAction: 'encode' | 'decode' = 'encode';
 
     const doEncode = () => {
+      lastAction = 'encode';
       alert.clear();
       if (!inTa.value) {
         alert.showError('Enter text to encode.');
@@ -150,6 +167,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug, { action: 'encode' });
     };
     const doDecode = () => {
+      lastAction = 'decode';
       alert.clear();
       const res = decodeBase64(inTa.value);
       if (!res.ok) {
@@ -161,12 +179,21 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug, { action: 'decode' });
     };
 
+    urlSafeCb.addEventListener('change', () => {
+      if (lastAction === 'encode' && inTa.value) doEncode();
+    });
+
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('b64-in', 'Input', inTa), createField('b64-out', 'Result', outTa));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Encode to Base64', 'primary', doEncode),
       createButton('Decode Base64', 'secondary', doDecode),
+      createButton('Swap ↔', 'secondary', () => {
+        if (!outTa.value) return;
+        inTa.value = outTa.value;
+        lastAction === 'encode' ? doDecode() : doEncode();
+      }),
       createCopyButton(() => outTa.value, slug),
       createButton('Clear', 'secondary', () => {
         inTa.value = '';
@@ -174,7 +201,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(grid, el('div', 'mt-3'), urlSafeW, actions, alert.box);
+    root.append(grid, el('div', 'mt-3', ''), urlSafeW, actions, alert.box);
     doEncode();
     return;
   }
@@ -189,14 +216,17 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       { value: 'full', label: 'Full URL (encodeURI — keeps scheme & separators intact)' },
     ]);
     const { wrap: plusW, input: plusCb } = createCheckbox('Treat "+" as space when decoding form query strings', true);
+    let lastOp: 'enc' | 'dec' = 'enc';
 
     const doEnc = () => {
+      lastOp = 'enc';
       alert.clear();
       if (!inTa.value) return alert.showError('Enter input to encode.');
       outTa.value = encodeUrlText(inTa.value, modeSel.value as 'component' | 'full');
       trackToolEvent('tool_complete', slug, { action: 'encode' });
     };
     const doDec = () => {
+      lastOp = 'dec';
       alert.clear();
       if (!inTa.value) return alert.showError('Enter percent-encoded text to decode.');
       const res = decodeUrlText(inTa.value, {
@@ -212,12 +242,23 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug, { action: 'decode' });
     };
 
+    [modeSel, plusCb].forEach((n) =>
+      n.addEventListener('change', () => {
+        if (inTa.value) lastOp === 'enc' ? doEnc() : doDec();
+      })
+    );
+
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('url-in', 'Input', inTa), createField('url-out', 'Output', outTa));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Encode', 'primary', doEnc),
       createButton('Decode', 'secondary', doDec),
+      createButton('Swap ↔', 'secondary', () => {
+        if (!outTa.value) return;
+        inTa.value = outTa.value;
+        lastOp === 'enc' ? doDec() : doEnc();
+      }),
       createCopyButton(() => outTa.value, slug),
       createButton('Clear', 'secondary', () => {
         inTa.value = '';
@@ -225,7 +266,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(createField('url-mode', 'Encoding Scope', modeSel), el('div', 'mt-3'), plusW, el('div', 'mt-3'), grid, actions, alert.box);
+    root.append(createField('url-mode', 'Encoding Scope', modeSel), el('div', 'mt-3', ''), plusW, el('div', 'mt-3', ''), grid, actions, alert.box);
     doEnc();
     return;
   }
@@ -236,19 +277,26 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const outTa = createTextarea(6, 'Escaped or unescaped text...', true);
     outTa.readOnly = true;
     const { wrap: nonAsciiW, input: nonAsciiCb } = createCheckbox('Also encode non-ASCII characters as numeric entities', false);
+    let lastOp: 'enc' | 'dec' = 'enc';
 
     const doEnc = () => {
+      lastOp = 'enc';
       alert.clear();
       if (!inTa.value) return alert.showError('Enter text to encode.');
       outTa.value = encodeHtmlEntities(inTa.value, nonAsciiCb.checked);
       trackToolEvent('tool_complete', slug, { action: 'encode' });
     };
     const doDec = () => {
+      lastOp = 'dec';
       alert.clear();
       if (!inTa.value) return alert.showError('Enter entities to decode.');
       outTa.value = decodeHtmlEntities(inTa.value);
       trackToolEvent('tool_complete', slug, { action: 'decode' });
     };
+
+    nonAsciiCb.addEventListener('change', () => {
+      if (lastOp === 'enc' && inTa.value) doEnc();
+    });
 
     const grid = el('div', 'grid grid-cols-1 gap-4 md:grid-cols-2');
     grid.append(createField('he-in', 'Input', inTa), createField('he-out', 'Output', outTa));
@@ -256,6 +304,11 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     actions.append(
       createButton('Encode Entities', 'primary', doEnc),
       createButton('Decode Entities', 'secondary', doDec),
+      createButton('Swap ↔', 'secondary', () => {
+        if (!outTa.value) return;
+        inTa.value = outTa.value;
+        lastOp === 'enc' ? doDec() : doEnc();
+      }),
       createCopyButton(() => outTa.value, slug),
       createButton('Clear', 'secondary', () => {
         inTa.value = '';
@@ -263,17 +316,21 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         alert.clear();
       })
     );
-    root.append(grid, el('div', 'mt-3'), nonAsciiW, actions, alert.box);
+    root.append(grid, el('div', 'mt-3', ''), nonAsciiW, actions, alert.box);
     doEnc();
     return;
   }
 
   if (slug === 'uuid-generator') {
+    const verSel = createSelect([
+      { value: 'v4', label: 'UUID v4 (Random CSPRNG)' },
+      { value: 'v7', label: 'UUID v7 (Time-Ordered RFC 9562)' },
+    ]);
     const countInp = createInput('number', '5', '1–500', { min: '1', max: '500', step: '1' });
     const { wrap: upW, input: upCb } = createCheckbox('Uppercase', false);
     const { wrap: hyW, input: hyCb } = createCheckbox('Include hyphens (-)', true);
     const { wrap: brW, input: brCb } = createCheckbox('Wrap in {braces}', false);
-    const outTa = createTextarea(8, 'Generated UUID v4 list...', true);
+    const outTa = createTextarea(8, 'Generated UUID list...', true);
     outTa.readOnly = true;
 
     const run = () => {
@@ -287,12 +344,15 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         uppercase: upCb.checked,
         hyphens: hyCb.checked,
         braces: brCb.checked,
+        version: verSel.value as 'v4' | 'v7',
       }).join('\n');
       trackToolEvent('tool_complete', slug);
     };
 
-    const opts = el('div', 'mt-3 flex flex-wrap items-center gap-4');
-    opts.append(createField('uuid-cnt', 'How Many (1–500)', countInp), upW, hyW, brW);
+    const opts = el('div', 'mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2');
+    opts.append(createField('uuid-ver', 'UUID Version', verSel), createField('uuid-cnt', 'How Many (1–500)', countInp));
+    const checks = el('div', 'mt-3 flex flex-wrap gap-4');
+    checks.append(upW, hyW, brW);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Generate UUIDs', 'primary', run),
@@ -302,18 +362,34 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
         triggerBlobDownload(new Blob([outTa.value], { type: 'text/plain' }), 'uuids.txt', slug, 'txt');
       })
     );
-    root.append(opts, actions, alert.box, el('div', 'mt-4'), createField('uuid-out', 'Generated RFC 9562/4122 UUID v4 Values', outTa));
+    [verSel, countInp, upCb, hyCb, brCb].forEach((n) => n.addEventListener('change', run));
+    root.append(opts, checks, actions, alert.box, el('div', 'mt-4', ''), createField('uuid-out', 'Generated RFC 9562 UUID Values', outTa));
     run();
     return;
   }
 
   if (slug === 'password-generator') {
+    const modeSel = createSelect([
+      { value: 'chars', label: 'Random Character Password (4–128 chars)' },
+      { value: 'passphrase', label: 'Memorable Diceware-Style Passphrase (3–10 words)' },
+    ]);
     const lenInp = createInput('number', '18', 'Length (4–128)', { min: '4', max: '128', step: '1' });
+    const wordInp = createInput('number', '5', 'Words (3–10)', { min: '3', max: '10', step: '1' });
     const { wrap: uW, input: uCb } = createCheckbox('Uppercase (A–Z)', true);
     const { wrap: lW, input: lCb } = createCheckbox('Lowercase (a–z)', true);
     const { wrap: nW, input: nCb } = createCheckbox('Numbers (0–9)', true);
     const { wrap: sW, input: sCb } = createCheckbox('Symbols (!@#$...)', true);
     const { wrap: ambW, input: ambCb } = createCheckbox('Exclude ambiguous (0, O, I, l, 1)', false);
+    const { wrap: capW, input: capCb } = createCheckbox('Capitalize words + add random 2-digit number', true);
+
+    const charBox = el('div', 'space-y-3');
+    const charOpts = el('div', 'flex flex-wrap gap-4');
+    charOpts.append(uW, lW, nW, sW, ambW);
+    charBox.append(createField('pg-len', 'Password Length (4–128)', lenInp), charOpts);
+
+    const phraseBox = el('div', 'hidden space-y-3');
+    phraseBox.append(createField('pg-words', 'Word Count (3–10)', wordInp), capW);
+
     const outInp = createInput('text', '', '');
     outInp.readOnly = true;
     outInp.className += ' dtb-mono text-base font-semibold';
@@ -321,39 +397,64 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const run = () => {
       alert.clear();
       outputWrap.innerHTML = '';
-      const len = Number(lenInp.value);
-      const res = generateCryptoPassword({
-        length: len,
-        upper: uCb.checked,
-        lower: lCb.checked,
-        numbers: nCb.checked,
-        symbols: sCb.checked,
-        excludeAmbiguous: ambCb.checked,
-      });
-      if (!res.ok) {
-        outInp.value = '';
-        alert.showError(res.error);
-        return;
+      const isPhrase = modeSel.value === 'passphrase';
+      charBox.classList.toggle('hidden', isPhrase);
+      phraseBox.classList.toggle('hidden', !isPhrase);
+
+      if (isPhrase) {
+        const wc = Number(wordInp.value);
+        const res = generateCryptoPassphrase({
+          wordCount: wc,
+          capitalize: capCb.checked,
+          includeNumber: capCb.checked,
+        });
+        if (!res.ok) {
+          outInp.value = '';
+          alert.showError(res.error);
+          return;
+        }
+        outInp.value = res.passphrase;
+        outputWrap.append(
+          createStatGrid([
+            { label: 'Words', value: `${wc} words` },
+            { label: 'Estimated Entropy', value: `${res.entropyBits} bits` },
+            { label: 'Random Source', value: 'Web Crypto CSPRNG' },
+          ])
+        );
+      } else {
+        const len = Number(lenInp.value);
+        const res = generateCryptoPassword({
+          length: len,
+          upper: uCb.checked,
+          lower: lCb.checked,
+          numbers: nCb.checked,
+          symbols: sCb.checked,
+          excludeAmbiguous: ambCb.checked,
+        });
+        if (!res.ok) {
+          outInp.value = '';
+          alert.showError(res.error);
+          return;
+        }
+        outInp.value = res.password;
+        outputWrap.append(
+          createStatGrid([
+            { label: 'Length', value: `${len} chars` },
+            { label: 'Estimated Entropy', value: `${res.entropyBits} bits` },
+            { label: 'Random Source', value: 'Web Crypto CSPRNG' },
+          ])
+        );
       }
-      outInp.value = res.password;
-      outputWrap.append(
-        createStatGrid([
-          { label: 'Length', value: `${len} chars` },
-          { label: 'Estimated Entropy', value: `${res.entropyBits} bits` },
-          { label: 'Random Source', value: 'Web Crypto CSPRNG' },
-        ])
-      );
       trackToolEvent('tool_complete', slug);
     };
 
-    const opts = el('div', 'mt-3 flex flex-wrap gap-4');
-    opts.append(uW, lW, nW, sW, ambW);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Generate Password', 'primary', run),
       createCopyButton(() => outInp.value, slug, 'Copy Password')
     );
-    root.append(createField('pg-len', 'Password Length (4–128)', lenInp), opts, el('div', 'mt-4'), createField('pg-out', 'Generated Password', outInp), actions, alert.box, outputWrap);
+    [modeSel, lenInp, wordInp, uCb, lCb, nCb, sCb, ambCb, capCb].forEach((n) => n.addEventListener('change', run));
+    root.append(createField('pg-mode', 'Generation Mode', modeSel), el('div', 'mt-3', ''), charBox, phraseBox, el('div', 'mt-4', ''), createField('pg-out', 'Generated Output', outInp), actions, alert.box, outputWrap);
     run();
     return;
   }
@@ -373,15 +474,26 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const b64Inp = createInput('text', '', '');
     b64Inp.readOnly = true;
     b64Inp.className += ' dtb-mono text-xs sm:text-sm';
+    const compareInp = createInput('text', '', 'Optional expected hex digest to verify...');
+    compareInp.className += ' dtb-mono text-xs sm:text-sm';
     const { wrap: upperW, input: upperCb } = createCheckbox('Uppercase Hex', false);
 
     const run = async () => {
       alert.clear();
       const res = await hashText(inTa.value, algSel.value as 'SHA-256' | 'SHA-512' | 'SHA-384' | 'SHA-1');
-      hexInp.value = upperCb.checked ? res.hex.toUpperCase() : res.hex;
+      const hex = upperCb.checked ? res.hex.toUpperCase() : res.hex;
+      hexInp.value = hex;
       b64Inp.value = res.base64;
+      const exp = compareInp.value.trim().toLowerCase();
+      if (exp) {
+        if (exp === res.hex.toLowerCase()) alert.showSuccess(`Exact ${algSel.value} match verified.`);
+        else alert.showError(`Mismatch: computed ${algSel.value} does not equal expected digest.`);
+      }
       trackToolEvent('tool_complete', slug);
     };
+
+    const optRow = el('div', 'mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 items-end');
+    optRow.append(createField('sha-alg', 'Algorithm', algSel), upperW);
 
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
@@ -390,18 +502,18 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       createCopyButton(() => b64Inp.value, slug, 'Copy Base64'),
       createButton('Clear', 'secondary', () => {
         inTa.value = '';
+        compareInp.value = '';
         void run();
       })
     );
-    [inTa, algSel, upperCb].forEach((n) => n.addEventListener('input', () => void run()));
+    [inTa, algSel, upperCb, compareInp].forEach((n) => n.addEventListener('input', () => void run()));
     root.append(
       createField('sha-in', 'Input UTF-8 Text', inTa),
-      el('div', 'mt-3 flex flex-wrap items-center gap-4'),
-      createField('sha-alg', 'Algorithm', algSel),
-      upperW,
-      el('div', 'mt-4 space-y-3'),
+      optRow,
+      el('div', 'mt-4 space-y-3', ''),
       createField('sha-hex', 'Hex Digest', hexInp),
       createField('sha-b64', 'Base64 Digest', b64Inp),
+      createField('sha-cmp', 'Verify Against Expected Hex (Optional)', compareInp),
       actions,
       alert.box
     );
@@ -419,6 +531,13 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     const replaceInp = createInput('text', '', 'Optional replacement string (e.g., [email:$1])');
     replaceInp.className += ' dtb-mono';
 
+    const presets = [
+      { label: 'Email', pat: '([a-z0-9._-]+)@([a-z0-9.-]+\\.[a-z]{2,})', flags: 'gi', sample: 'Contact hello@digitoolbay.com or editorial@digitoolbay.com for inquiries.' },
+      { label: 'URL', pat: 'https?:\\/\\/[\\w.-]+(?:\\/[\\w./?%&=-]*)?', flags: 'gi', sample: 'Visit https://digitoolbay.com/tools/regex-tester/ or http://example.org/docs.' },
+      { label: 'IPv4', pat: '\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b', flags: 'g', sample: 'Server 192.168.1.10 forwarded request from 10.0.0.42.' },
+      { label: 'HEX Color', pat: '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\\b', flags: 'gi', sample: 'Primary: #38bdf8, Accent: #34d399, Ink: #0f172a' },
+    ];
+
     const run = () => {
       alert.clear();
       outputWrap.innerHTML = '';
@@ -435,8 +554,27 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       outputWrap.append(
         createStatGrid([
           { label: 'Total Matches', value: formatNumber(res.matches.length) + (res.truncated ? '+' : '') },
+          { label: 'Engine Flavor', value: 'ECMAScript JS' },
         ])
       );
+
+      // Inline Highlight Preview
+      const hlBox = el('pre', 'rounded-xl border border-slate-200 bg-white p-4 text-xs sm:text-sm dtb-mono whitespace-pre-wrap break-words');
+      const txt = sampleTa.value;
+      let cursor = 0;
+      const palette = ['bg-sky-500/25 border-b-2 border-sky-400', 'bg-emerald-500/25 border-b-2 border-emerald-400'];
+      res.matches.forEach((m, idx) => {
+        if (m.index > cursor) hlBox.append(document.createTextNode(txt.slice(cursor, m.index)));
+        if (m.match.length > 0) {
+          const span = el('mark', `${palette[idx % 2]} text-slate-900 rounded px-0.5`, m.match);
+          span.title = `Match #${idx + 1} @ ${m.index}`;
+          hlBox.append(span);
+          cursor = m.index + m.match.length;
+        }
+      });
+      if (cursor < txt.length) hlBox.append(document.createTextNode(txt.slice(cursor)));
+      outputWrap.append(el('p', 'text-xs font-semibold text-slate-700', 'Inline Match Highlight Preview'), hlBox);
+
       const list = el('div', 'space-y-2');
       res.matches.slice(0, 50).forEach((m, idx) => {
         const row = el('div', 'rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dtb-mono break-all');
@@ -453,7 +591,20 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug);
     };
 
-    const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-3');
+    const presetRow = el('div', 'flex flex-wrap items-center gap-2');
+    presetRow.append(el('span', 'text-xs font-semibold text-slate-500', 'Presets:'));
+    presets.forEach((pr) =>
+      presetRow.append(
+        createButton(pr.label, 'secondary', () => {
+          patInp.value = pr.pat;
+          flagsInp.value = pr.flags;
+          sampleTa.value = pr.sample;
+          run();
+        })
+      )
+    );
+
+    const grid = el('div', 'mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3');
     const pWrap = createField('rx-pat', 'Pattern', patInp);
     pWrap.className += ' sm:col-span-2';
     grid.append(pWrap, createField('rx-flags', 'Flags (g, i, m, s, u)', flagsInp));
@@ -467,7 +618,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       })
     );
     [patInp, flagsInp, sampleTa, replaceInp].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, el('div', 'mt-3'), createField('rx-sample', 'Test String', sampleTa), el('div', 'mt-3'), createField('rx-rep', 'Optional Replacement', replaceInp), actions, alert.box, outputWrap);
+    root.append(presetRow, grid, el('div', 'mt-3', ''), createField('rx-sample', 'Test String', sampleTa), el('div', 'mt-3', ''), createField('rx-rep', 'Optional Replacement', replaceInp), actions, alert.box, outputWrap);
     run();
     return;
   }
@@ -480,7 +631,6 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
   };
   updateLiveEpoch();
   const timerId = window.setInterval(updateLiveEpoch, 1000);
-  // Stop timer if removed from DOM
   const obs = new MutationObserver(() => {
     if (!document.body.contains(nowBanner)) {
       clearInterval(timerId);
@@ -491,7 +641,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
 
   const tsInp = createInput('text', String(Math.floor(Date.now() / 1000)), 'Unix seconds or milliseconds');
   tsInp.className += ' dtb-mono';
-  const dtInp = createInput('datetime-local', new Date().toISOString().slice(0, 16));
+  const dtInp = createInput('datetime-local', formatLocalDateTimeInput(new Date()));
 
   const runFromTs = () => {
     alert.clear();
@@ -501,17 +651,31 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
       alert.showError(res.error);
       return;
     }
+    const diffSec = Math.round((res.epochMs - Date.now()) / 1000);
+    const absSec = Math.abs(diffSec);
+    const rel =
+      absSec < 5
+        ? 'Just now'
+        : absSec < 60
+          ? `${absSec}s ${diffSec >= 0 ? 'from now' : 'ago'}`
+          : absSec < 3600
+            ? `${Math.round(absSec / 60)}m ${diffSec >= 0 ? 'from now' : 'ago'}`
+            : absSec < 86400
+              ? `${Math.round(absSec / 3600)}h ${diffSec >= 0 ? 'from now' : 'ago'}`
+              : `${Math.round(absSec / 86400)}d ${diffSec >= 0 ? 'from now' : 'ago'}`;
+
     outputWrap.dataset.copyValue = `${res.isoUtc} (${res.epochSeconds}s)`;
     outputWrap.append(
       createStatGrid([
         { label: 'Detected Input Unit', value: res.unit },
         { label: 'Epoch Seconds', value: String(res.epochSeconds) },
         { label: 'Epoch Milliseconds', value: String(res.epochMs) },
-        { label: 'ISO-8601 (UTC)', value: res.isoUtc },
+        { label: 'Relative to Now', value: rel },
       ])
     );
     const detail = el('div', 'rounded-xl border border-slate-200 bg-white p-4 text-sm space-y-1');
     detail.append(
+      el('p', 'dtb-mono text-xs sm:text-sm text-slate-800', `ISO-8601 (UTC): ${res.isoUtc}`),
       el('p', 'text-slate-700', `UTC: ${res.utcString}`),
       el('p', 'text-slate-700', `Your Device Local Time: ${res.localString}`)
     );
@@ -540,12 +704,15 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
     createButton('Convert Timestamp', 'primary', runFromTs),
     createButton('Convert Date → Epoch', 'secondary', runFromDate),
     createButton('Use Current Time', 'secondary', () => {
-      tsInp.value = String(Math.floor(Date.now() / 1000));
+      const now = new Date();
+      tsInp.value = String(Math.floor(now.getTime() / 1000));
+      dtInp.value = formatLocalDateTimeInput(now);
       runFromTs();
     }),
     createCopyButton(() => outputWrap.dataset.copyValue || '', slug)
   );
   tsInp.addEventListener('input', runFromTs);
+  dtInp.addEventListener('change', runFromDate);
   root.append(nowBanner, grid, actions, alert.box, outputWrap);
   runFromTs();
 }

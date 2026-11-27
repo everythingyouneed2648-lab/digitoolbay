@@ -263,17 +263,31 @@ export function decodeHtmlEntities(input: string): string {
   });
 }
 
-// 26. UUID v4 Generator (Web Crypto)
+// 26. UUID v4 & v7 Generator (Web Crypto)
 export function generateUuids(
   count: number,
-  options: { uppercase?: boolean; hyphens?: boolean; braces?: boolean } = {}
+  options: { uppercase?: boolean; hyphens?: boolean; braces?: boolean; version?: 'v4' | 'v7' } = {}
 ): string[] {
-  const { uppercase = false, hyphens = true, braces = false } = options;
+  const { uppercase = false, hyphens = true, braces = false, version = 'v4' } = options;
   const clamped = Math.max(1, Math.min(500, Math.round(count)));
   const out: string[] = [];
   for (let i = 0; i < clamped; i++) {
     let id: string;
-    if (typeof crypto.randomUUID === 'function') {
+    if (version === 'v7') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      const nowMs = BigInt(Date.now());
+      bytes[0] = Number((nowMs >> 40n) & 0xffn);
+      bytes[1] = Number((nowMs >> 32n) & 0xffn);
+      bytes[2] = Number((nowMs >> 24n) & 0xffn);
+      bytes[3] = Number((nowMs >> 16n) & 0xffn);
+      bytes[4] = Number((nowMs >> 8n) & 0xffn);
+      bytes[5] = Number(nowMs & 0xffn);
+      bytes[6] = (bytes[6] & 0x0f) | 0x70;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    } else if (typeof crypto.randomUUID === 'function') {
       id = crypto.randomUUID();
     } else {
       const bytes = new Uint8Array(16);
@@ -376,6 +390,52 @@ export function generateCryptoPassword(options: {
   }
   const entropyBits = Number((length * Math.log2(combined.length)).toFixed(1));
   return { ok: true, password: chars.join(''), entropyBits };
+}
+
+const EFF_SAMPLE_WORDS = [
+  'amber', 'anchor', 'apron', 'atlas', 'autumn', 'beacon', 'breeze', 'bridge', 'bronze', 'cactus',
+  'candle', 'canyon', 'cedar', 'citrus', 'cobalt', 'comet', 'copper', 'coral', 'crater', 'crystal',
+  'dawn', 'delta', 'dolphin', 'drizzle', 'echo', 'ember', 'emerald', 'falcon', 'fjord', 'flint',
+  'forest', 'fossil', 'frost', 'galaxy', 'garden', 'garnet', 'geyser', 'glacier', 'granite', 'harbor',
+  'harvest', 'hazel', 'horizon', 'indigo', 'island', 'ivory', 'jasper', 'juniper', 'kelp', 'kestrel',
+  'lagoon', 'lantern', 'larch', 'laser', 'laurel', 'linen', 'lotus', 'lunar', 'magnet', 'maple',
+  'marble', 'meadow', 'meteor', 'mirror', 'mist', 'monarch', 'monolith', 'moss', 'nebula', 'nectar',
+  'nimbus', 'oak', 'oasis', 'obsidian', 'ocean', 'olive', 'onyx', 'opal', 'orbit', 'orchard',
+  'osprey', 'otter', 'paper', 'pebble', 'pelican', 'pepper', 'petal', 'phoenix', 'pine', 'pixel',
+  'planet', 'plume', 'polar', 'prism', 'pulse', 'quartz', 'quiver', 'radar', 'raven', 'redwood',
+  'reef', 'ridge', 'ripple', 'river', 'rocket', 'saffron', 'sage', 'sapphire', 'saturn', 'sequoia',
+  'shadow', 'shimmer', 'sierra', 'silver', 'slate', 'solstice', 'sonar', 'spark', 'spruce', 'starlight',
+  'summit', 'sundial', 'surf', 'tangerine', 'tempo', 'thistle', 'thunder', 'tidal', 'timber', 'topaz',
+  'torch', 'trail', 'tulip', 'tundra', 'umber', 'valley', 'velvet', 'vertex', 'violet', 'voyage',
+  'walnut', 'wave', 'willow', 'winter', 'wren', 'zenith', 'zephyr', 'zircon',
+];
+
+export function generateCryptoPassphrase(options: {
+  wordCount?: number;
+  separator?: string;
+  capitalize?: boolean;
+  includeNumber?: boolean;
+} = {}): { ok: true; passphrase: string; entropyBits: number } | { ok: false; error: string } {
+  const { wordCount = 5, separator = '-', capitalize = true, includeNumber = true } = options;
+  if (!Number.isInteger(wordCount) || wordCount < 3 || wordCount > 10) {
+    return { ok: false, error: 'Passphrase word count must be between 3 and 10 words.' };
+  }
+  const picked: string[] = [];
+  for (let i = 0; i < wordCount; i++) {
+    let w = EFF_SAMPLE_WORDS[cryptoRandomInt(0, EFF_SAMPLE_WORDS.length - 1)];
+    if (capitalize) w = w.charAt(0).toUpperCase() + w.slice(1);
+    picked.push(w);
+  }
+  if (includeNumber) {
+    const idx = cryptoRandomInt(0, picked.length - 1);
+    picked[idx] = `${picked[idx]}${cryptoRandomInt(10, 99)}`;
+  }
+  const baseEntropy = wordCount * Math.log2(EFF_SAMPLE_WORDS.length) + (includeNumber ? Math.log2(90) : 0);
+  return {
+    ok: true,
+    passphrase: picked.join(separator),
+    entropyBits: Number(baseEntropy.toFixed(1)),
+  };
 }
 
 // 28. SHA Hash Generator (SubtleCrypto)

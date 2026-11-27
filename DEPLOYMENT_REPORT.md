@@ -1,6 +1,6 @@
 # DigiToolBay — Deployment & Domain Report
 
-**Report Date:** 2026-11-26  
+**Report Date:** 2026-11-27  
 **Canonical Production URL:** `https://digitoolbay.com`
 
 ---
@@ -9,7 +9,7 @@
 
 | Resource | Verified Status | Evidence & Notes |
 | --- | --- | --- |
-| **Local Tests & Build** | **PASSED** | `npm.cmd run test` passed 18/18 Vitest suites; `npm.cmd run build` (`astro check && astro build`) built 125 static pages (`sitemap-index.xml`, `sitemap-0.xml`, `robots.txt`, `_headers`, `_redirects`) with 0 errors, 0 warnings; `npm.cmd run test:e2e` passed 7/7 Playwright Chrome suites. |
+| **Local Tests & Build** | **PASSED** | `npm.cmd run test` passed `20/20` Vitest checks; `npm.cmd run build` (`astro check && astro build`) built `131` static pages (`sitemap-index.xml`, `sitemap-0.xml`, `robots.txt`, `_headers`, `_redirects`) with `0` errors, `0` warnings; `node scripts/seo-spider.mjs` reported `0` SEO issues; `npm.cmd run test:e2e` passed `7/7` Playwright Chrome suites (`49.7s`); 100-tool desktop & mobile Chrome audit passed (`AUDIT_DONE 0 0`). |
 | **GitHub Repository** | **LIVE & SYNCED** | `https://github.com/everythingyouneed2648-lab/digitoolbay` (public, branch `main`, initial deployment commit `7d276ab`). |
 | **Cloudflare Pages Project** | **LIVE (FREE TIER)** | Project `digitoolbay` (`58b549b5-9f1c-47f9-a6dc-a61e0e202180`) connected via Cloudflare GitHub App to `everythingyouneed2648-lab/digitoolbay` (`main`), Preset `Astro`, Build command `npm run build`, Output `dist`, `NODE_VERSION=24`. Deployed 155 files; preview `https://digitoolbay.pages.dev/` returns `HTTP 200` with `X-Robots-Tag: noindex`. |
 | **Cloudflare DNS & SSL Zone** | **ACTIVE (FREE TIER)** | Zone `digitoolbay.com` (`3deb26426f75946987bb6fb1af5fc9f1`). Nameservers `sydney.ns.cloudflare.com` and `todd.ns.cloudflare.com`. Proxied `CNAME` records for `digitoolbay.com` and `www.digitoolbay.com` → `digitoolbay.pages.dev`, plus DNS-only `TXT` record for Google Search Console verification. Preserved email safety (0 pre-existing `MX`/`SPF`/`DKIM`/`DMARC` records existed on registrar DNS). |

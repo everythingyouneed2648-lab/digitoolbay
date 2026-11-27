@@ -4,11 +4,11 @@ import {
   convertUnit,
   csvToJson,
   formatUtcOffsetLabel,
+  getAllTimeZones,
   getTimeZoneOffsetMinutes,
   intToRoman,
   jsonToCsv,
   localWallTimeToUtcDate,
-  MAJOR_TIMEZONES,
   numberToWords,
   romanToInt,
   UNIT_CATALOG,
@@ -16,6 +16,7 @@ import {
   type TempScale,
   type UnitCategory,
 } from '../../utils/tools/converters';
+import { calculateContrastRatio } from '../../utils/tools/webdesign';
 import { formatNumber, parseFiniteNumber } from '../../utils/validation';
 import {
   createAlertBox,
@@ -62,7 +63,8 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       outputWrap.innerHTML = '';
       const val = parseFiniteNumber(valInp.value);
       if (val === null) return alert.showError('Enter a valid number to convert.');
-      const res = convertUnit(catSel.value as UnitCategory, val, fromSel.value, toSel.value);
+      const cat = catSel.value as UnitCategory;
+      const res = convertUnit(cat, val, fromSel.value, toSel.value);
       if (!res.ok) return alert.showError(res.error);
       const formatted = formatNumber(res.value, 8);
       outputWrap.dataset.copyValue = `${formatted} ${toSel.value}`;
@@ -71,6 +73,15 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
           { label: 'Converted Result', value: `${formatted} (${toSel.value})` },
         ])
       );
+
+      // Simultaneous all-unit table for instant comparison
+      const allStats = UNIT_CATALOG[cat].units
+        .filter((u) => u.id !== fromSel.value)
+        .map((u) => {
+          const r = convertUnit(cat, val, fromSel.value, u.id);
+          return { label: u.label, value: r.ok ? formatNumber(r.value, 6) : '—' };
+        });
+      outputWrap.append(el('p', 'text-xs font-semibold text-slate-600', 'All Equivalent Units'), createStatGrid(allStats));
       trackToolEvent('tool_complete', slug);
     };
 
@@ -131,6 +142,22 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug);
     };
 
+    const presets = el('div', 'mt-3 flex flex-wrap items-center gap-2');
+    [
+      { label: 'Water Freezes (0°C)', val: '0', s: 'C' },
+      { label: 'Human Body (37°C)', val: '37', s: 'C' },
+      { label: 'Equal Point (-40°)', val: '-40', s: 'C' },
+      { label: 'Water Boils (100°C)', val: '100', s: 'C' },
+    ].forEach((p) =>
+      presets.append(
+        createButton(p.label, 'secondary', () => {
+          valInp.value = p.val;
+          scaleSel.value = p.s;
+          run();
+        })
+      )
+    );
+
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
     grid.append(createField('tc-val', 'Value', valInp), createField('tc-scale', 'Input Scale', scaleSel));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
@@ -144,18 +171,19 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       })
     );
     [valInp, scaleSel].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, actions, alert.box, outputWrap);
+    root.append(grid, presets, actions, alert.box, outputWrap);
     run();
     return;
   }
 
   if (slug === 'time-zone-converter') {
+    const allZones = getAllTimeZones();
     const nowLocal = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const defaultDt = `${nowLocal.getFullYear()}-${pad(nowLocal.getMonth() + 1)}-${pad(nowLocal.getDate())}T09:00`;
     const dtInp = createInput('datetime-local', defaultDt);
-    const fromSel = createSelect(MAJOR_TIMEZONES.map((z) => ({ value: z.id, label: z.label })), 'America/New_York');
-    const toSel = createSelect(MAJOR_TIMEZONES.map((z) => ({ value: z.id, label: z.label })), 'Asia/Kolkata');
+    const fromSel = createSelect(allZones.map((z) => ({ value: z.id, label: z.label })), 'America/New_York');
+    const toSel = createSelect(allZones.map((z) => ({ value: z.id, label: z.label })), 'Asia/Kolkata');
 
     const run = () => {
       alert.clear();
@@ -187,7 +215,7 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-3');
     grid.append(
       createField('tz-dt', 'Date & Wall Time', dtInp),
-      createField('tz-from', 'From IANA Zone', fromSel),
+      createField('tz-from', `From IANA Zone (${allZones.length} zones)`, fromSel),
       createField('tz-to', 'To IANA Zone', toSel)
     );
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
@@ -201,15 +229,37 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       }),
       createCopyButton(() => outputWrap.dataset.copyValue || '', slug)
     );
-    [dtInp, fromSel, toSel].forEach((n) => n.addEventListener('change', run));
+    [dtInp, fromSel, toSel].forEach((n) => n.addEventListener('input', run));
     root.append(grid, actions, alert.box, outputWrap);
     run();
     return;
   }
 
   if (slug === 'qr-code-generator') {
+    const typeSel = createSelect([
+      { value: 'text', label: 'URL or Plain Text' },
+      { value: 'wifi', label: 'Wi-Fi Network Login' },
+      { value: 'email', label: 'Email (mailto:)' },
+      { value: 'phone', label: 'Phone Call (tel:)' },
+    ]);
     const contentTa = createTextarea(3, 'Enter URL, plain text, or Wi-Fi payload...', false);
     contentTa.value = 'https://digitoolbay.com';
+
+    const wifiSsid = createInput('text', 'GuestWiFi', 'Network Name (SSID)');
+    const wifiPass = createInput('text', 'StrongPass2026', 'Wi-Fi Password');
+    const wifiSec = createSelect([
+      { value: 'WPA', label: 'WPA / WPA2 / WPA3' },
+      { value: 'WEP', label: 'WEP' },
+      { value: 'nopass', label: 'Open (No Password)' },
+    ]);
+    const wifiBox = el('div', 'hidden grid grid-cols-1 gap-3 sm:grid-cols-3');
+    wifiBox.append(
+      createField('qr-wssid', 'Wi-Fi SSID', wifiSsid),
+      createField('qr-wpass', 'Password', wifiPass),
+      createField('qr-wsec', 'Security', wifiSec)
+    );
+    const textBox = createField('qr-txt', 'QR Payload (URL or Text)', contentTa);
+
     const ecSel = createSelect([
       { value: 'M', label: 'M (15% recovery — balanced)' },
       { value: 'L', label: 'L (7% recovery — compact)' },
@@ -218,14 +268,45 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     ], 'M');
     const sizeInp = createInput('number', '320', 'Pixel width (128–1024)', { min: '128', max: '1024', step: '32' });
     const darkInp = createInput('color', '#0f172a');
-    darkInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1';
-    const canvas = el('canvas', 'mx-auto rounded-xl border border-slate-200 bg-white p-2');
+    darkInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1 dtb-preserve-colors';
+    const lightInp = createInput('color', '#ffffff');
+    lightInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1 dtb-preserve-colors';
+
+    const canvasWrap = el('div', 'mt-5 flex justify-center');
+    const canvasFrame = el('div', 'rounded-2xl border border-slate-200 bg-white p-3 inline-block dtb-preserve-colors');
+    const canvas = el('canvas', 'block rounded-lg dtb-preserve-colors');
+    canvasFrame.append(canvas);
+    canvasWrap.append(canvasFrame);
     let latestSvg = '';
+
+    const getPayload = () => {
+      if (typeSel.value === 'wifi') {
+        const esc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+        return `WIFI:T:${wifiSec.value};S:${esc(wifiSsid.value.trim())};P:${esc(wifiPass.value)};;`;
+      }
+      if (typeSel.value === 'email' && !contentTa.value.trim().startsWith('mailto:')) {
+        return `mailto:${contentTa.value.trim()}`;
+      }
+      if (typeSel.value === 'phone' && !contentTa.value.trim().startsWith('tel:')) {
+        return `tel:${contentTa.value.trim()}`;
+      }
+      return contentTa.value.trim();
+    };
 
     const run = async () => {
       alert.clear();
-      const val = contentTa.value.trim();
-      if (!val) return alert.showError('Enter text or URL to encode in the QR code.');
+      const isWifi = typeSel.value === 'wifi';
+      wifiBox.classList.toggle('hidden', !isWifi);
+      textBox.classList.toggle('hidden', isWifi);
+      if (typeSel.value === 'email' && contentTa.value === 'https://digitoolbay.com') contentTa.value = 'contact@digitoolbay.com';
+      if (typeSel.value === 'phone' && contentTa.value === 'https://digitoolbay.com') contentTa.value = '+12025550148';
+
+      const val = getPayload();
+      if (!val || (isWifi && !wifiSsid.value.trim())) return alert.showError('Enter payload text or Wi-Fi SSID to encode.');
+      const contrast = calculateContrastRatio(darkInp.value, lightInp.value);
+      if (contrast.ok && contrast.ratio < 3) {
+        alert.showError(`Warning: Low scan contrast (${contrast.ratio}:1). Use dark modules on a bright background for reliable phone camera scanning.`);
+      }
       const width = Math.max(128, Math.min(1024, Number(sizeInp.value) || 320));
       try {
         const QRCode = (await import('qrcode')).default;
@@ -234,13 +315,13 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
           width,
           margin: 2,
           errorCorrectionLevel: ec,
-          color: { dark: darkInp.value, light: '#ffffff' },
+          color: { dark: darkInp.value, light: lightInp.value },
         });
         latestSvg = await QRCode.toString(val, {
           type: 'svg',
           margin: 2,
           errorCorrectionLevel: ec,
-          color: { dark: darkInp.value, light: '#ffffff' },
+          color: { dark: darkInp.value, light: lightInp.value },
         });
         trackToolEvent('tool_complete', slug);
       } catch (err) {
@@ -248,11 +329,12 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       }
     };
 
-    const grid = el('div', 'mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3');
+    const grid = el('div', 'mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4');
     grid.append(
       createField('qr-ec', 'Error Correction', ecSel),
       createField('qr-sz', 'PNG Width (px)', sizeInp),
-      createField('qr-col', 'Foreground Color', darkInp)
+      createField('qr-col', 'Foreground', darkInp),
+      createField('qr-bg', 'Background', lightInp)
     );
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
@@ -267,8 +349,10 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
         triggerBlobDownload(new Blob([latestSvg], { type: 'image/svg+xml' }), 'digitoolbay-qrcode.svg', slug, 'svg');
       })
     );
-    [contentTa, ecSel, sizeInp, darkInp].forEach((n) => n.addEventListener('change', () => void run()));
-    root.append(createField('qr-txt', 'QR Payload (URL or Text)', contentTa), grid, actions, alert.box, el('div', 'mt-5'), canvas);
+    [typeSel, contentTa, wifiSsid, wifiPass, wifiSec, ecSel, sizeInp, darkInp, lightInp].forEach((n) =>
+      n.addEventListener('input', () => void run())
+    );
+    root.append(createField('qr-type', 'QR Content Template', typeSel), el('div', 'mt-3', ''), textBox, wifiBox, grid, actions, alert.box, canvasWrap);
     void run();
     return;
   }
@@ -283,13 +367,30 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       { value: 'CODE39', label: 'CODE 39 (Uppercase A–Z, 0–9, -. $/+%)' },
       { value: 'ITF14', label: 'ITF-14 (13 or 14 numeric digits)' },
     ]);
+    const SAMPLES: Record<string, string> = {
+      CODE128: 'DTB-2026-001',
+      EAN13: '5901234123457',
+      UPC: '012345678905',
+      CODE39: 'DTB-39-SKU',
+      ITF14: '12345678901231',
+    };
+    const svgWrap = el('div', 'mt-5 flex justify-center');
+    const svgFrame = el('div', 'rounded-2xl border border-slate-200 bg-white p-4 flex justify-center max-w-full overflow-x-auto dtb-preserve-colors');
     const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgEl.setAttribute('class', 'mx-auto max-w-full rounded-xl border border-slate-200 bg-white p-4');
+    svgEl.setAttribute('class', 'mx-auto block max-w-full h-auto dtb-preserve-colors');
+    svgEl.style.maxWidth = '100%';
+    svgEl.style.height = 'auto';
+    svgFrame.append(svgEl);
+    svgWrap.append(svgFrame);
+    let lastValid = false;
 
     const run = async () => {
       alert.clear();
       const val = valInp.value.trim();
-      if (!val) return alert.showError('Enter a barcode value.');
+      if (!val) {
+        lastValid = false;
+        return alert.showError('Enter a barcode value.');
+      }
       try {
         const JsBarcode = (await import('jsbarcode')).default;
         JsBarcode(svgEl, val, {
@@ -300,29 +401,44 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
           height: 80,
           displayValue: true,
         });
+        lastValid = true;
         trackToolEvent('tool_complete', slug);
       } catch (err) {
-        alert.showError(err instanceof Error ? err.message : `Invalid value for ${fmtSel.value} format.`);
+        lastValid = false;
+        alert.showError(err instanceof Error ? err.message : `Invalid value for ${fmtSel.value} format (try sample: ${SAMPLES[fmtSel.value]}).`);
       }
     };
+
+    fmtSel.addEventListener('change', () => {
+      valInp.value = SAMPLES[fmtSel.value] || '12345678';
+      void run();
+    });
 
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
     grid.append(createField('bc-val', 'Barcode Value', valInp), createField('bc-fmt', 'Symbology', fmtSel));
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Generate Barcode', 'primary', () => void run()),
+      createButton('Use Format Sample', 'secondary', () => {
+        valInp.value = SAMPLES[fmtSel.value] || '12345678';
+        void run();
+      }),
       createButton('Download SVG', 'secondary', () => {
+        if (!lastValid) return alert.showError('Fix the barcode input before downloading.');
         const svgData = new XMLSerializer().serializeToString(svgEl);
         triggerBlobDownload(new Blob([svgData], { type: 'image/svg+xml' }), 'barcode.svg', slug, 'svg');
       }),
       createButton('Download PNG', 'secondary', () => {
+        if (!lastValid) return alert.showError('Fix the barcode input before downloading.');
         const svgData = new XMLSerializer().serializeToString(svgEl);
+        const wAttr = parseInt(svgEl.getAttribute('width') || '320', 10) || 320;
+        const hAttr = parseInt(svgEl.getAttribute('height') || '120', 10) || 120;
         const img = new Image();
         const url = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
         img.onload = () => {
           const c = document.createElement('canvas');
-          c.width = Math.max(300, img.width * 2);
-          c.height = Math.max(160, img.height * 2);
+          c.width = Math.max(300, wAttr * 2);
+          c.height = Math.max(160, hAttr * 2);
           const ctx = c.getContext('2d')!;
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, c.width, c.height);
@@ -335,8 +451,8 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
         img.src = url;
       })
     );
-    [valInp, fmtSel].forEach((n) => n.addEventListener('change', () => void run()));
-    root.append(grid, actions, alert.box, el('div', 'mt-5 text-center'), svgEl);
+    valInp.addEventListener('input', () => void run());
+    root.append(grid, actions, alert.box, svgWrap);
     void run();
     return;
   }
@@ -353,6 +469,16 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     ]);
     const { wrap: hdrW, input: hdrCb } = createCheckbox('First row is header', true);
     const { wrap: typW, input: typCb } = createCheckbox('Infer numbers & booleans', true);
+    const fileInp = document.createElement('input');
+    fileInp.type = 'file';
+    fileInp.accept = '.csv,.tsv,text/csv';
+    fileInp.className = 'sr-only';
+    fileInp.addEventListener('change', async () => {
+      const f = fileInp.files?.[0];
+      if (!f) return;
+      inTa.value = await f.text();
+      run();
+    });
 
     const run = () => {
       alert.clear();
@@ -377,13 +503,15 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Convert CSV → JSON', 'primary', run),
+      createButton('Load .csv File', 'secondary', () => fileInp.click()),
       createCopyButton(() => outTa.value, slug),
       createButton('Download .json', 'secondary', () => {
         if (!outTa.value) return;
         triggerBlobDownload(new Blob([outTa.value], { type: 'application/json' }), 'converted.json', slug, 'json');
       })
     );
-    root.append(grid, opts, actions, alert.box);
+    [inTa, delimSel, hdrCb, typCb].forEach((n) => n.addEventListener('input', run));
+    root.append(fileInp, grid, opts, actions, alert.box);
     run();
     return;
   }
@@ -399,6 +527,7 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       { value: '\t', label: 'Tab (TSV)' },
     ]);
     const { wrap: flatW, input: flatCb } = createCheckbox('Flatten nested objects (meta.region)', true);
+    const { wrap: bomW, input: bomCb } = createCheckbox('Include UTF-8 BOM for Microsoft Excel', true);
 
     const run = () => {
       alert.clear();
@@ -415,16 +544,18 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     const grid = el('div', 'grid grid-cols-1 gap-4 lg:grid-cols-2');
     grid.append(createField('j2c-in', 'JSON Input', inTa), createField('j2c-out', 'CSV Output', outTa));
     const opts = el('div', 'mt-3 flex flex-wrap items-center gap-4');
-    opts.append(createField('j2c-del', 'Delimiter', delimSel), flatW);
+    opts.append(createField('j2c-del', 'Delimiter', delimSel), flatW, bomW);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Convert JSON → CSV', 'primary', run),
       createCopyButton(() => outTa.value, slug),
       createButton('Download .csv', 'secondary', () => {
         if (!outTa.value) return;
-        triggerBlobDownload(new Blob([outTa.value], { type: 'text/csv;charset=utf-8' }), 'converted.csv', slug, 'csv');
+        const content = bomCb.checked ? '\uFEFF' + outTa.value : outTa.value;
+        triggerBlobDownload(new Blob([content], { type: 'text/csv;charset=utf-8' }), 'converted.csv', slug, 'csv');
       })
     );
+    [inTa, delimSel, flatCb].forEach((n) => n.addEventListener('input', run));
     root.append(grid, opts, actions, alert.box);
     run();
     return;
@@ -470,7 +601,7 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(createButton('Convert to Words', 'primary', run), createCopyButton(() => outTa.value, slug));
     [numInp, sysSel, currSel, andCb].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, el('div', 'mt-3'), andW, el('div', 'mt-3'), createField('n2w-out', 'Words Output', outTa), actions, alert.box);
+    root.append(grid, el('div', 'mt-3', ''), andW, el('div', 'mt-3', ''), createField('n2w-out', 'Words Output', outTa), actions, alert.box);
     run();
     return;
   }
@@ -539,11 +670,16 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     trackToolEvent('tool_complete', slug);
   };
 
+  modeSel.addEventListener('change', () => {
+    valInp.value = modeSel.value === 'toRoman' ? '2026' : 'MMXXVI';
+    run();
+  });
+
   const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-2');
   grid.append(createField('rom-mode', 'Direction', modeSel), createField('rom-val', 'Input', valInp));
   const actions = el('div', 'mt-4 flex flex-wrap gap-2');
   actions.append(createButton('Convert', 'primary', run), createCopyButton(() => outputWrap.dataset.copyValue || '', slug));
-  [modeSel, valInp].forEach((n) => n.addEventListener('input', run));
+  valInp.addEventListener('input', run);
   root.append(grid, actions, alert.box, outputWrap);
   run();
 }

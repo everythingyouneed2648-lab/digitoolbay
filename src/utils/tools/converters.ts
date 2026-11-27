@@ -138,6 +138,25 @@ export const MAJOR_TIMEZONES = [
   { id: 'Pacific/Auckland', label: 'Auckland (New Zealand — Pacific/Auckland)' },
 ];
 
+export function getAllTimeZones(): Array<{ id: string; label: string }> {
+  const majorIds = new Set(MAJOR_TIMEZONES.map((z) => z.id));
+  const out = [...MAJOR_TIMEZONES];
+  try {
+    const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };
+    if (typeof intl.supportedValuesOf === 'function') {
+      const all = intl.supportedValuesOf('timeZone');
+      for (const tz of all) {
+        if (!majorIds.has(tz)) {
+          out.push({ id: tz, label: tz.replace(/_/g, ' ') });
+        }
+      }
+    }
+  } catch {
+    // fallback to MAJOR_TIMEZONES
+  }
+  return out;
+}
+
 export function getTimeZoneOffsetMinutes(date: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,

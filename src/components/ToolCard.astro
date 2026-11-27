@@ -1,6 +1,7 @@
 ---
 import type { ToolDefinition } from '../data/tools/types';
 import { CATEGORY_MAP } from '../data/categories';
+import { TOOL_HIGHLIGHT_MAP } from '../data/competitor-edges';
 
 interface Props {
   tool: ToolDefinition;
@@ -9,30 +10,42 @@ interface Props {
 
 const { tool, showCategory = true } = Astro.props;
 const cat = CATEGORY_MAP[tool.categorySlug];
+const topEdge = TOOL_HIGHLIGHT_MAP[tool.slug]?.[0];
 ---
 
 <a
   href={`/tools/${tool.slug}/`}
-  class="group dtb-card flex flex-col justify-between p-5 transition-all hover:border-sky-400 hover:shadow-md"
+  data-reveal
+  class="group dtb-card flex flex-col justify-between p-5"
 >
   <div>
     <div class="flex items-center justify-between gap-2">
-      {showCategory && cat && (
+      {showCategory && cat ? (
         <span class={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${cat.badgeClass}`}>
           {cat.shortName}
+        </span>
+      ) : (
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-500">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
+          Local
         </span>
       )}
       <span class="text-xs font-mono text-slate-400">#{String(tool.id).padStart(2, '0')}</span>
     </div>
-    <h3 class="mt-3 text-base font-bold text-slate-900 group-hover:text-sky-700 transition-colors">
+    <h3 class="mt-3 text-base font-bold text-slate-900 group-hover:text-sky-400 transition-colors">
       {tool.name}
     </h3>
     <p class="mt-1.5 text-sm text-slate-600 leading-relaxed line-clamp-3">
       {tool.shortDescription}
     </p>
   </div>
-  <div class="mt-4 flex items-center gap-1 text-xs font-semibold text-sky-700">
-    <span>Open tool</span>
-    <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5">&rarr;</span>
+  <div class="mt-4 pt-3 border-t border-slate-200/50 flex items-center justify-between gap-2 text-xs">
+    <span class="font-semibold text-sky-500 inline-flex items-center gap-1">
+      <span>Open tool</span>
+      <span aria-hidden="true" class="transition-transform group-hover:translate-x-1">&rarr;</span>
+    </span>
+    {topEdge && (
+      <span class="truncate text-[11px] font-medium text-slate-500">{topEdge}</span>
+    )}
   </div>
 </a>

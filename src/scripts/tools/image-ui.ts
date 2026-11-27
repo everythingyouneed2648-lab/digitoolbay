@@ -1,6 +1,7 @@
 import { buildIcoFromPngBuffers, extractJpegExif } from '../../utils/tools/image';
 import { rgbaToHex, rgbToHsl } from '../../utils/tools/webdesign';
 import { formatBytes, formatNumber, sanitizeFilename } from '../../utils/validation';
+import { buildZipArchive } from '../../utils/zip';
 import {
   createAlertBox,
   createButton,
@@ -36,6 +37,13 @@ async function loadImageFromFile(file: File): Promise<{ img: HTMLImageElement; o
   return { img, objectUrl };
 }
 
+async function fetchSamplePhotoFile(): Promise<File> {
+  const resp = await fetch('/images/showcase/cat-image-tools.webp');
+  if (!resp.ok) throw new Error('Could not load sample image.');
+  const blob = await resp.blob();
+  return new File([blob], 'sample-studio-lens.webp', { type: blob.type || 'image/webp' });
+}
+
 function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
@@ -47,6 +55,50 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number)
       quality
     );
   });
+}
+
+async function compressToTargetBytes(
+  img: HTMLImageElement,
+  fmt: string,
+  targetBytes: number,
+  bgFill: string
+): Promise<{ blob: Blob; qualityUsed: number }> {
+  const w = img.naturalWidth || img.width || 1;
+  const h = img.naturalHeight || img.height || 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  if (fmt === 'image/jpeg') {
+    ctx.fillStyle = bgFill;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.drawImage(img, 0, 0, w, h);
+
+  if (fmt === 'image/png') {
+    const blob = await canvasToBlob(canvas, 'image/png');
+    return { blob, qualityUsed: 100 };
+  }
+
+  let low = 0.1;
+  let high = 0.96;
+  let bestBlob = await canvasToBlob(canvas, fmt, low);
+  let bestQ = low;
+
+  if (bestBlob.size <= targetBytes) {
+    for (let i = 0; i < 6; i++) {
+      const mid = (low + high) / 2;
+      const probe = await canvasToBlob(canvas, fmt, mid);
+      if (probe.size <= targetBytes) {
+        bestBlob = probe;
+        bestQ = mid;
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+  }
+  return { blob: bestBlob, qualityUsed: Math.round(bestQ * 100) };
 }
 
 export function mountImageTool(slug: string, root: HTMLElement): void {
@@ -64,8 +116,7 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
     slug === 'png-to-jpg-converter' ||
     slug === 'webp-converter'
   ) {
-    let loadedFile: File | null = null;
-    let loadedImg: HTMLImageElement | null = null;
+    let loadedItems: Array<{ file: File; img: HTMLImageElement }> = [];
 
     const formatSel = createSelect(
       slug === 'jpg-to-png-converter'
@@ -86,19 +137,21 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
     );
 
     const qualityInp = createInput('range', '82', '', { min: '10', max: '100', step: '1' });
-    const qualityLbl = el('span', 'text-xs font-mono text-slate-600', '82%');
+    const qualityLbl = el('span', 'text-xs font-mono text-slate-600 shrink-0', '82%');
+    const targetKbInp = createInput('number', '', 'Optional target KB (e.g. 100)', { min: '10', max: '10000', step: '10' });
     const bgColorInp = createInput('color', '#ffffff');
-    bgColorInp.className = 'h-11 w-20 cursor-pointer rounded-lg border border-slate-300 bg-white p-1';
-    const bgWrap = createField('img-bg', 'Transparency Fill Color (for JPEG)', bgColorInp);
+    bgColorInp.className = 'h-11 w-20 cursor-pointer rounded-lg border border-slate-300 bg-white p-1 dtb-preserve-colors';
+    const bgWrap = createField('img-bg', 'Transparency Fill (JPEG)', bgColorInp);
 
     const updateControlVisibility = () => {
       const fmt = formatSel.value;
       qualityInp.disabled = fmt === 'image/png';
+      targetKbInp.disabled = fmt === 'image/png';
       bgWrap.classList.toggle('hidden', fmt !== 'image/jpeg');
     };
 
-    const processImage = async () => {
-      if (!loadedFile || !loadedImg) return;
+    const processImages = async () => {
+      if (loadedItems.length === 0) return;
       alert.clear();
       stageWrap.innerHTML = '';
       clearUrls();
@@ -106,104 +159,186 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
 
       const fmt = formatSel.value;
       const q = Number(qualityInp.value) / 100;
-      const w = loadedImg.naturalWidth || loadedImg.width || 1;
-      const h = loadedImg.naturalHeight || loadedImg.height || 1;
+      const targetKb = Number(targetKbInp.value);
+      const useTarget = Number.isFinite(targetKb) && targetKb >= 10 && fmt !== 'image/png';
+      const ext = fmt === 'image/png' ? 'png' : fmt === 'image/webp' ? 'webp' : 'jpg';
 
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return alert.showError('Canvas 2D context unavailable.');
-
-      if (fmt === 'image/jpeg') {
-        ctx.fillStyle = bgColorInp.value || '#ffffff';
-        ctx.fillRect(0, 0, w, h);
-      }
-      ctx.drawImage(loadedImg, 0, 0, w, h);
+      let totalOrig = 0;
+      let totalOut = 0;
+      const zipEntries: Array<{ name: string; data: Uint8Array }> = [];
+      const cardsGrid = el('div', loadedItems.length > 1 ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4');
 
       try {
-        const outBlob = await canvasToBlob(canvas, fmt, fmt === 'image/png' ? undefined : q);
-        const outUrl = URL.createObjectURL(outBlob);
-        activeObjectUrls.push(outUrl);
+        for (const item of loadedItems) {
+          const w = item.img.naturalWidth || item.img.width || 1;
+          const h = item.img.naturalHeight || item.img.height || 1;
+          let outBlob: Blob;
+          let qNote = `${qualityInp.value}%`;
 
-        const ext = fmt === 'image/png' ? 'png' : fmt === 'image/webp' ? 'webp' : 'jpg';
-        const diff = loadedFile.size - outBlob.size;
-        const pct = loadedFile.size > 0 ? Math.round((diff / loadedFile.size) * 100) : 0;
+          if (useTarget) {
+            const fitted = await compressToTargetBytes(item.img, fmt, targetKb * 1024, bgColorInp.value || '#ffffff');
+            outBlob = fitted.blob;
+            qNote = `Auto ${fitted.qualityUsed}%`;
+          } else {
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) throw new Error('Canvas 2D context unavailable.');
+            if (fmt === 'image/jpeg') {
+              ctx.fillStyle = bgColorInp.value || '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+            }
+            ctx.drawImage(item.img, 0, 0, w, h);
+            outBlob = await canvasToBlob(canvas, fmt, fmt === 'image/png' ? undefined : q);
+          }
 
-        stageWrap.append(
-          createStatGrid([
-            { label: 'Original Size', value: formatBytes(loadedFile.size) },
-            { label: 'Output Size', value: formatBytes(outBlob.size) },
-            { label: 'Change', value: diff >= 0 ? `-${pct}% saved` : `+${Math.abs(pct)}% larger` },
-            { label: 'Dimensions', value: `${w} × ${h} px` },
-          ])
-        );
+          totalOrig += item.file.size;
+          totalOut += outBlob.size;
+          const outUrl = URL.createObjectURL(outBlob);
+          activeObjectUrls.push(outUrl);
+          const outName = `${sanitizeFilename(item.file.name)}.${ext}`;
+          zipEntries.push({ name: outName, data: new Uint8Array(await outBlob.arrayBuffer()) });
 
-        if (fmt === 'image/png' && outBlob.size > loadedFile.size) {
+          const diff = item.file.size - outBlob.size;
+          const pct = item.file.size > 0 ? Math.round((diff / item.file.size) * 100) : 0;
+
+          if (loadedItems.length === 1) {
+            stageWrap.append(
+              createStatGrid([
+                { label: 'Original Size', value: formatBytes(item.file.size) },
+                { label: 'Output Size', value: formatBytes(outBlob.size) },
+                { label: 'Change', value: diff >= 0 ? `-${pct}% saved` : `+${Math.abs(pct)}% larger` },
+                { label: 'Dimensions', value: `${w} × ${h} px` },
+              ])
+            );
+            if (fmt === 'image/png' && outBlob.size > item.file.size) {
+              stageWrap.append(
+                el('p', 'text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2', 'Note: PNG is lossless, so converting a lossy JPEG/WebP to PNG typically increases file size without restoring lost photo detail.')
+              );
+            }
+            const preview = el('img', 'max-h-72 rounded-xl border border-slate-200 bg-slate-100 object-contain mx-auto dtb-preserve-colors');
+            preview.src = outUrl;
+            preview.alt = 'Processed output image preview';
+            cardsGrid.append(preview);
+          } else {
+            const card = el('div', 'rounded-xl border border-slate-200 bg-white p-3 space-y-2');
+            const preview = el('img', 'h-36 w-full rounded-lg border border-slate-200 bg-slate-100 object-contain dtb-preserve-colors');
+            preview.src = outUrl;
+            preview.alt = outName;
+            card.append(
+              preview,
+              el('p', 'text-xs font-semibold text-slate-900 truncate', outName),
+              el('p', 'text-xs text-slate-600 dtb-mono', `${formatBytes(item.file.size)} → ${formatBytes(outBlob.size)} (${diff >= 0 ? `-${pct}%` : `+${Math.abs(pct)}%`}, ${qNote})`),
+              createButton(`Download .${ext}`, 'secondary', () => triggerBlobDownload(outBlob, outName, slug, ext))
+            );
+            cardsGrid.append(card);
+          }
+        }
+
+        if (loadedItems.length > 1) {
+          const totDiff = totalOrig - totalOut;
+          const totPct = totalOrig > 0 ? Math.round((totDiff / totalOrig) * 100) : 0;
           stageWrap.append(
-            el('p', 'text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2', 'Note: PNG is lossless, so converting a lossy JPEG to PNG typically increases file size without restoring lost photo detail.')
+            createStatGrid([
+              { label: 'Batch Files', value: String(loadedItems.length) },
+              { label: 'Total Original', value: formatBytes(totalOrig) },
+              { label: 'Total Output', value: formatBytes(totalOut) },
+              { label: 'Total Saved', value: totDiff >= 0 ? `-${totPct}%` : `+${Math.abs(totPct)}%` },
+            ])
           );
         }
 
-        const preview = el('img', 'max-h-72 rounded-xl border border-slate-200 bg-slate-100 object-contain mx-auto');
-        preview.src = outUrl;
-        preview.alt = 'Processed output image preview';
-
+        stageWrap.append(cardsGrid);
         const dlRow = el('div', 'flex flex-wrap gap-2');
+        if (loadedItems.length === 1) {
+          const singleBlob = new Blob([zipEntries[0].data as BlobPart], { type: fmt });
+          dlRow.append(
+            createButton(`Download .${ext}`, 'primary', () => triggerBlobDownload(singleBlob, zipEntries[0].name, slug, ext))
+          );
+        } else {
+          dlRow.append(
+            createButton(`Download All (${loadedItems.length}) .zip`, 'primary', () => {
+              const zipBlob = buildZipArchive(zipEntries);
+              triggerBlobDownload(zipBlob, `digitoolbay-${slug}.zip`, slug, 'zip');
+            })
+          );
+        }
         dlRow.append(
-          createButton(`Download .${ext}`, 'primary', () => {
-            triggerBlobDownload(outBlob, `${sanitizeFilename(loadedFile!.name)}.${ext}`, slug, ext);
-          }),
           createButton('Reset', 'secondary', () => {
-            loadedFile = null;
-            loadedImg = null;
+            loadedItems = [];
             dz.resetFile();
             stageWrap.innerHTML = '';
             clearUrls();
           })
         );
-        stageWrap.append(preview, dlRow);
+        stageWrap.append(dlRow);
         trackToolEvent('tool_complete', slug, { format: ext });
       } catch (err) {
         alert.showError(err instanceof Error ? err.message : 'Image conversion failed.');
       }
     };
 
+    const loadFiles = async (files: File[]) => {
+      alert.clear();
+      clearUrls();
+      loadedItems = [];
+      try {
+        for (const f of files.slice(0, 20)) {
+          const { img, objectUrl } = await loadImageFromFile(f);
+          activeObjectUrls.push(objectUrl);
+          loadedItems.push({ file: f, img });
+        }
+        await processImages();
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Failed to open image.');
+      }
+    };
+
     const dz = createDropzone({
       accept: 'image/*',
-      label: 'Drop an image here or click to choose a file',
-      hint: 'Supports JPG, PNG, WebP, GIF, BMP, SVG up to 50 MB — processed 100% locally',
-      onFiles: async (files) => {
-        alert.clear();
-        clearUrls();
-        try {
-          const { img, objectUrl } = await loadImageFromFile(files[0]);
-          loadedFile = files[0];
-          loadedImg = img;
-          activeObjectUrls.push(objectUrl);
-          await processImage();
-        } catch (err) {
-          alert.showError(err instanceof Error ? err.message : 'Failed to open image.');
-        }
-      },
+      multiple: true,
+      label: 'Drop one or multiple images here (up to 20 files)',
+      hint: 'Supports JPG, PNG, WebP, GIF, BMP, SVG up to 50 MB — 100% local, zero server upload',
+      onFiles: (files) => void loadFiles(files),
       onError: (msg) => alert.showError(msg),
     });
 
-    const controls = el('div', 'mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3');
-    const qRow = el('div', 'flex items-center gap-3');
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(
+      createButton('Try Sample Studio Photo', 'secondary', async () => {
+        try {
+          const sample = await fetchSamplePhotoFile();
+          await loadFiles([sample]);
+        } catch (err) {
+          alert.showError(err instanceof Error ? err.message : 'Sample failed to load.');
+        }
+      })
+    );
+
+    const controls = el('div', 'mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4');
+    const qRow = el('div', 'flex items-center gap-3 min-h-[44px]');
     qRow.append(qualityInp, qualityLbl);
     controls.append(
       createField('img-fmt', 'Output Format', formatSel),
       createField('img-q', 'Quality (JPEG/WebP)', qRow),
+      createField('img-tkb', 'Target Max KB (Optional)', targetKbInp),
       bgWrap
     );
     updateControlVisibility();
 
+    let debounceTimer: number | null = null;
     qualityInp.addEventListener('input', () => {
       qualityLbl.textContent = `${qualityInp.value}%`;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => void processImages(), 120);
     });
-    [formatSel, qualityInp, bgColorInp].forEach((n) => n.addEventListener('change', () => void processImage()));
-    root.append(dz.root, controls, alert.box, stageWrap);
+    targetKbInp.addEventListener('input', () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => void processImages(), 220);
+    });
+    [formatSel, bgColorInp].forEach((n) => n.addEventListener('change', () => void processImages()));
+    root.append(dz.root, sampleRow, controls, alert.box, stageWrap);
     return;
   }
 
@@ -243,74 +378,103 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
       stageWrap.innerHTML = '';
       clearUrls();
 
-      const canvas = document.createElement('canvas');
-      canvas.width = tw;
-      canvas.height = th;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      if (fmtSel.value === 'image/jpeg') {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, tw, th);
-      }
-      ctx.drawImage(loadedImg, 0, 0, tw, th);
-      const blob = await canvasToBlob(canvas, fmtSel.value, 0.9);
-      const url = URL.createObjectURL(blob);
-      activeObjectUrls.push(url);
-      const ext = fmtSel.value === 'image/png' ? 'png' : fmtSel.value === 'image/webp' ? 'webp' : 'jpg';
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        if (fmtSel.value === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, tw, th);
+        }
+        ctx.drawImage(loadedImg, 0, 0, tw, th);
+        const blob = await canvasToBlob(canvas, fmtSel.value, 0.9);
+        const url = URL.createObjectURL(blob);
+        activeObjectUrls.push(url);
+        const ext = fmtSel.value === 'image/png' ? 'png' : fmtSel.value === 'image/webp' ? 'webp' : 'jpg';
 
-      const imgPrev = el('img', 'max-h-72 rounded-xl border border-slate-200 bg-slate-100 mx-auto');
-      imgPrev.src = url;
-      imgPrev.alt = `Resized preview ${tw} by ${th}`;
-      stageWrap.append(
-        createStatGrid([
-          { label: 'Original', value: `${loadedImg.naturalWidth} × ${loadedImg.naturalHeight}` },
-          { label: 'Resized', value: `${tw} × ${th} px` },
-          { label: 'Output Size', value: formatBytes(blob.size) },
-        ]),
-        imgPrev,
-        createButton(`Download ${tw}×${th}.${ext}`, 'primary', () => {
-          triggerBlobDownload(blob, `${sanitizeFilename(loadedFile!.name)}-${tw}x${th}.${ext}`, slug, ext);
-        })
-      );
-      trackToolEvent('tool_complete', slug, { format: ext });
+        const imgPrev = el('img', 'max-h-72 rounded-xl border border-slate-200 bg-slate-100 mx-auto dtb-preserve-colors');
+        imgPrev.src = url;
+        imgPrev.alt = `Resized preview ${tw} by ${th}`;
+        stageWrap.append(
+          createStatGrid([
+            { label: 'Original', value: `${loadedImg.naturalWidth} × ${loadedImg.naturalHeight}` },
+            { label: 'Resized', value: `${tw} × ${th} px` },
+            { label: 'Output Size', value: formatBytes(blob.size) },
+          ]),
+          imgPrev,
+          createButton(`Download ${tw}×${th}.${ext}`, 'primary', () => {
+            triggerBlobDownload(blob, `${sanitizeFilename(loadedFile!.name)}-${tw}x${th}.${ext}`, slug, ext);
+          })
+        );
+        trackToolEvent('tool_complete', slug, { format: ext });
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Failed to resize image.');
+      }
+    };
+
+    const loadImg = async (file: File) => {
+      alert.clear();
+      clearUrls();
+      try {
+        const { img, objectUrl } = await loadImageFromFile(file);
+        loadedFile = file;
+        loadedImg = img;
+        activeObjectUrls.push(objectUrl);
+        aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        wInp.value = String(img.naturalWidth);
+        hInp.value = String(img.naturalHeight);
+        await resizeNow();
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Unable to load image.');
+      }
     };
 
     const dz = createDropzone({
       accept: 'image/*',
       label: 'Drop an image to resize',
       hint: 'Supports JPG, PNG, WebP, GIF, SVG — 100% browser Canvas scaling',
-      onFiles: async (files) => {
-        alert.clear();
-        clearUrls();
-        try {
-          const { img, objectUrl } = await loadImageFromFile(files[0]);
-          loadedFile = files[0];
-          loadedImg = img;
-          activeObjectUrls.push(objectUrl);
-          aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-          wInp.value = String(img.naturalWidth);
-          hInp.value = String(img.naturalHeight);
-          await resizeNow();
-        } catch (err) {
-          alert.showError(err instanceof Error ? err.message : 'Unable to load image.');
-        }
-      },
+      onFiles: (files) => void loadImg(files[0]),
       onError: (msg) => alert.showError(msg),
     });
 
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(
+      createButton('Try Sample Studio Photo', 'secondary', async () => {
+        await loadImg(await fetchSamplePhotoFile());
+      })
+    );
+
     const grid = el('div', 'mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3');
     grid.append(createField('rs-w', 'Width (px)', wInp), createField('rs-h', 'Height (px)', hInp), createField('rs-fmt', 'Output Format', fmtSel));
+    const presets = el('div', 'mt-3 flex flex-wrap gap-2');
+    [
+      { label: '50% Scale', scale: 0.5 },
+      { label: '25% Scale', scale: 0.25 },
+      { label: '1920×1080', w: 1920, h: 1080 },
+      { label: '1200×630 (OG)', w: 1200, h: 630 },
+      { label: '1080×1080', w: 1080, h: 1080 },
+    ].forEach((p) => {
+      presets.append(
+        createButton(p.label, 'secondary', () => {
+          if (!loadedImg) return alert.showError('Load an image first.');
+          if (p.scale) {
+            wInp.value = String(Math.max(1, Math.round(loadedImg.naturalWidth * p.scale)));
+            hInp.value = String(Math.max(1, Math.round(loadedImg.naturalHeight * p.scale)));
+          } else if (p.w && p.h) {
+            wInp.value = String(p.w);
+            hInp.value = String(p.h);
+          }
+          void resizeNow();
+        })
+      );
+    });
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Resize Image', 'primary', () => void resizeNow()),
-      createButton('50% Half Size', 'secondary', () => {
-        if (!loadedImg) return;
-        wInp.value = String(Math.max(1, Math.round(loadedImg.naturalWidth * 0.5)));
-        hInp.value = String(Math.max(1, Math.round(loadedImg.naturalHeight * 0.5)));
-        void resizeNow();
-      }),
       createButton('Reset', 'secondary', () => {
         loadedFile = null;
         loadedImg = null;
@@ -319,13 +483,17 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
         clearUrls();
       })
     );
-    root.append(dz.root, grid, el('div', 'mt-3'), lockW, actions, alert.box, stageWrap);
+    root.append(dz.root, sampleRow, grid, el('div', 'mt-3', ''), lockW, presets, actions, alert.box, stageWrap);
     return;
   }
 
   if (slug === 'image-cropper') {
     let loadedFile: File | null = null;
     let loadedImg: HTMLImageElement | null = null;
+    let dispScale = 1;
+    let dragMode: 'move' | 'draw' | null = null;
+    let startPt = { x: 0, y: 0 };
+    let origRect = { x: 0, y: 0, w: 0, h: 0 };
 
     const xInp = createInput('number', '0', 'X', { min: '0' });
     const yInp = createInput('number', '0', 'Y', { min: '0' });
@@ -334,28 +502,30 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
     const ratioSel = createSelect([
       { value: 'free', label: 'Free Crop' },
       { value: '1:1', label: '1:1 Square' },
-      { value: '16:9', label: '16:9 Landscape' },
+      { value: '16:9', label: '16:9 Wide' },
       { value: '4:3', label: '4:3 Standard' },
-      { value: '9:16', label: '9:16 Vertical' },
+      { value: '9:16', label: '9:16 Story' },
     ]);
     const fmtSel = createSelect([
-      { value: 'image/png', label: 'PNG (Preserves Transparency)' },
+      { value: 'image/png', label: 'PNG' },
       { value: 'image/webp', label: 'WebP' },
       { value: 'image/jpeg', label: 'JPEG' },
     ]);
 
-    const canvas = el('canvas', 'max-w-full rounded-xl border border-slate-200 bg-slate-100 mx-auto block');
-    const previewWrap = el('div', 'hidden space-y-4');
-    previewWrap.append(canvas);
+    const canvas = el('canvas', 'max-w-full rounded-xl border border-slate-200 bg-slate-100 mx-auto block cursor-crosshair dtb-preserve-colors');
+    canvas.style.touchAction = 'none';
+    const hintText = el('p', 'text-xs text-slate-500 text-center', 'Drag inside the blue frame to reposition, or drag outside to draw a new crop selection (mouse & touch supported).');
+    const previewWrap = el('div', 'hidden space-y-2');
+    previewWrap.append(hintText, canvas);
 
     const drawCropOverlay = () => {
       if (!loadedImg) return;
       const iw = loadedImg.naturalWidth;
       const ih = loadedImg.naturalHeight;
-      const maxDisp = 600;
-      const scale = Math.min(1, maxDisp / iw);
-      canvas.width = Math.round(iw * scale);
-      canvas.height = Math.round(ih * scale);
+      const maxDisp = 680;
+      dispScale = Math.min(1, maxDisp / iw);
+      canvas.width = Math.round(iw * dispScale);
+      canvas.height = Math.round(ih * dispScale);
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
@@ -365,13 +535,79 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
       const cw = Math.max(1, Math.min(iw - cx, Number(wInp.value) || iw));
       const ch = Math.max(1, Math.min(ih - cy, Number(hInp.value) || ih));
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.fillStyle = 'rgba(7, 11, 20, 0.55)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(loadedImg, cx, cy, cw, ch, cx * scale, cy * scale, cw * scale, ch * scale);
+      ctx.drawImage(loadedImg, cx, cy, cw, ch, cx * dispScale, cy * dispScale, cw * dispScale, ch * dispScale);
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(cx * scale, cy * scale, cw * scale, ch * scale);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx * dispScale, cy * dispScale, cw * dispScale, ch * dispScale);
     };
+
+    const getImgCoords = (clientX: number, clientY: number) => {
+      const r = canvas.getBoundingClientRect();
+      const ix = ((clientX - r.left) / Math.max(1, r.width)) * (loadedImg?.naturalWidth || canvas.width);
+      const iy = ((clientY - r.top) / Math.max(1, r.height)) * (loadedImg?.naturalHeight || canvas.height);
+      return {
+        x: Math.max(0, Math.min(loadedImg?.naturalWidth || 0, Math.round(ix))),
+        y: Math.max(0, Math.min(loadedImg?.naturalHeight || 0, Math.round(iy))),
+      };
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!loadedImg) return;
+      canvas.setPointerCapture(e.pointerId);
+      const pt = getImgCoords(e.clientX, e.clientY);
+      const cx = Number(xInp.value) || 0;
+      const cy = Number(yInp.value) || 0;
+      const cw = Number(wInp.value) || 0;
+      const ch = Number(hInp.value) || 0;
+      startPt = pt;
+      origRect = { x: cx, y: cy, w: cw, h: ch };
+      if (pt.x >= cx && pt.x <= cx + cw && pt.y >= cy && pt.y <= cy + ch) {
+        dragMode = 'move';
+      } else {
+        dragMode = 'draw';
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragMode || !loadedImg) return;
+      const pt = getImgCoords(e.clientX, e.clientY);
+      const iw = loadedImg.naturalWidth;
+      const ih = loadedImg.naturalHeight;
+      if (dragMode === 'move') {
+        const dx = pt.x - startPt.x;
+        const dy = pt.y - startPt.y;
+        const nx = Math.max(0, Math.min(iw - origRect.w, origRect.x + dx));
+        const ny = Math.max(0, Math.min(ih - origRect.h, origRect.y + dy));
+        xInp.value = String(Math.round(nx));
+        yInp.value = String(Math.round(ny));
+      } else {
+        let nx = Math.min(startPt.x, pt.x);
+        let ny = Math.min(startPt.y, pt.y);
+        let nw = Math.max(10, Math.abs(pt.x - startPt.x));
+        let nh = Math.max(10, Math.abs(pt.y - startPt.y));
+        if (ratioSel.value !== 'free') {
+          const [rw, rh] = ratioSel.value.split(':').map(Number);
+          nh = Math.round(nw / (rw / rh));
+          if (ny + nh > ih) {
+            nh = ih - ny;
+            nw = Math.round(nh * (rw / rh));
+          }
+        }
+        nx = Math.max(0, Math.min(iw - 10, nx));
+        ny = Math.max(0, Math.min(ih - 10, ny));
+        xInp.value = String(Math.round(nx));
+        yInp.value = String(Math.round(ny));
+        wInp.value = String(Math.min(iw - nx, Math.round(nw)));
+        hInp.value = String(Math.min(ih - ny, Math.round(nh)));
+      }
+      drawCropOverlay();
+    });
+
+    const endDrag = () => { dragMode = null; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
 
     const applyRatioPreset = () => {
       if (!loadedImg) return;
@@ -404,51 +640,61 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
         return alert.showError(`Crop bounds exceed image dimensions (${loadedImg.naturalWidth} × ${loadedImg.naturalHeight}).`);
       }
       alert.clear();
-      const out = document.createElement('canvas');
-      out.width = cw;
-      out.height = ch;
-      const ctx = out.getContext('2d');
-      if (!ctx) return;
-      if (fmtSel.value === 'image/jpeg') {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, cw, ch);
+      try {
+        const out = document.createElement('canvas');
+        out.width = cw;
+        out.height = ch;
+        const ctx = out.getContext('2d');
+        if (!ctx) return;
+        if (fmtSel.value === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+        }
+        ctx.drawImage(loadedImg, cx, cy, cw, ch, 0, 0, cw, ch);
+        const blob = await canvasToBlob(out, fmtSel.value, 0.92);
+        const ext = fmtSel.value === 'image/png' ? 'png' : fmtSel.value === 'image/webp' ? 'webp' : 'jpg';
+        triggerBlobDownload(blob, `${sanitizeFilename(loadedFile.name)}-crop.${ext}`, slug, ext);
+        alert.showSuccess(`Cropped to ${cw} × ${ch} px and downloaded.`);
+        trackToolEvent('tool_complete', slug, { format: ext });
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Failed to crop image.');
       }
-      ctx.drawImage(loadedImg, cx, cy, cw, ch, 0, 0, cw, ch);
-      const blob = await canvasToBlob(out, fmtSel.value, 0.92);
-      const ext = fmtSel.value === 'image/png' ? 'png' : fmtSel.value === 'image/webp' ? 'webp' : 'jpg';
-      triggerBlobDownload(blob, `${sanitizeFilename(loadedFile.name)}-crop.${ext}`, slug, ext);
-      trackToolEvent('tool_complete', slug, { format: ext });
+    };
+
+    const loadImg = async (file: File) => {
+      alert.clear();
+      clearUrls();
+      try {
+        const { img, objectUrl } = await loadImageFromFile(file);
+        loadedFile = file;
+        loadedImg = img;
+        activeObjectUrls.push(objectUrl);
+        xInp.value = '0';
+        yInp.value = '0';
+        wInp.value = String(img.naturalWidth);
+        hInp.value = String(img.naturalHeight);
+        previewWrap.classList.remove('hidden');
+        applyRatioPreset();
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Unable to open image.');
+      }
     };
 
     const dz = createDropzone({
       accept: 'image/*',
       label: 'Drop an image to crop',
-      hint: 'Adjust aspect presets or exact pixel X / Y / Width / Height locally',
-      onFiles: async (files) => {
-        alert.clear();
-        clearUrls();
-        try {
-          const { img, objectUrl } = await loadImageFromFile(files[0]);
-          loadedFile = files[0];
-          loadedImg = img;
-          activeObjectUrls.push(objectUrl);
-          xInp.value = '0';
-          yInp.value = '0';
-          wInp.value = String(img.naturalWidth);
-          hInp.value = String(img.naturalHeight);
-          previewWrap.classList.remove('hidden');
-          applyRatioPreset();
-        } catch (err) {
-          alert.showError(err instanceof Error ? err.message : 'Unable to open image.');
-        }
-      },
+      hint: 'Drag directly on image (desktop or touch) or enter exact pixel X / Y / Width / Height',
+      onFiles: (files) => void loadImg(files[0]),
       onError: (msg) => alert.showError(msg),
     });
+
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(createButton('Try Sample Studio Photo', 'secondary', async () => void loadImg(await fetchSamplePhotoFile())));
 
     ratioSel.addEventListener('change', applyRatioPreset);
     [xInp, yInp, wInp, hInp].forEach((n) => n.addEventListener('input', drawCropOverlay));
 
-    const grid = el('div', 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-6');
+    const grid = el('div', 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6');
     grid.append(
       createField('cr-ratio', 'Aspect Preset', ratioSel),
       createField('cr-x', 'X (px)', xInp),
@@ -468,14 +714,14 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
         clearUrls();
       })
     );
-    root.append(dz.root, grid, actions, alert.box, el('div', 'mt-4'), previewWrap);
+    root.append(dz.root, sampleRow, grid, actions, alert.box, el('div', 'mt-4', ''), previewWrap);
     return;
   }
 
   if (slug === 'image-color-picker') {
     let loadedImg: HTMLImageElement | null = null;
-    const canvas = el('canvas', 'max-w-full rounded-xl border border-slate-200 cursor-crosshair mx-auto block');
-    const swatch = el('div', 'h-12 w-12 rounded-xl border border-slate-300 shrink-0');
+    const canvas = el('canvas', 'max-w-full rounded-xl border border-slate-200 cursor-crosshair mx-auto block dtb-preserve-colors');
+    const swatch = el('div', 'h-12 w-12 rounded-xl border border-slate-300 shrink-0 dtb-preserve-colors');
     const hexOut = createInput('text', '#0284c7', '');
     hexOut.readOnly = true;
     hexOut.className += ' dtb-mono';
@@ -485,7 +731,55 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
     const hslOut = createInput('text', 'hsl(199, 98%, 39%)', '');
     hslOut.readOnly = true;
     hslOut.className += ' dtb-mono';
+    const paletteWrap = el('div', 'space-y-2');
     const historyWrap = el('div', 'flex flex-wrap gap-2');
+
+    const setPicked = (r: number, g: number, b: number, a = 255) => {
+      const hex = rgbaToHex({ r, g, b, a: a / 255 });
+      const { h, s, l } = rgbToHsl(r, g, b);
+      hexOut.value = hex;
+      rgbOut.value = `rgb(${r}, ${g}, ${b})`;
+      hslOut.value = `hsl(${h}, ${s}%, ${l}%)`;
+      swatch.style.backgroundColor = hex;
+    };
+
+    const extractDominantColors = () => {
+      if (!loadedImg) return;
+      paletteWrap.innerHTML = '';
+      const mini = document.createElement('canvas');
+      mini.width = 24;
+      mini.height = 24;
+      const mctx = mini.getContext('2d')!;
+      mctx.drawImage(loadedImg, 0, 0, 24, 24);
+      const data = mctx.getImageData(0, 0, 24, 24).data;
+      const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        const r = Math.round(data[i] / 32) * 32;
+        const g = Math.round(data[i + 1] / 32) * 32;
+        const b = Math.round(data[i + 2] / 32) * 32;
+        const key = `${r},${g},${b}`;
+        const prev = buckets.get(key) || { count: 0, r: data[i], g: data[i + 1], b: data[i + 2] };
+        prev.count++;
+        buckets.set(key, prev);
+      }
+      const top = [...buckets.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+      if (top.length > 0) {
+        const row = el('div', 'flex flex-wrap gap-2 items-center');
+        row.append(el('span', 'text-xs font-semibold text-slate-600', 'Extracted Palette:'));
+        top.forEach((c) => {
+          const hex = rgbaToHex({ r: c.r, g: c.g, b: c.b, a: 1 });
+          const btn = el('button', 'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs dtb-mono');
+          btn.type = 'button';
+          const dot = el('span', 'h-3.5 w-3.5 rounded-sm border border-slate-300 dtb-preserve-colors');
+          dot.style.backgroundColor = hex;
+          btn.append(dot, el('span', 'text-slate-800', hex.toUpperCase()));
+          btn.addEventListener('click', () => setPicked(c.r, c.g, c.b));
+          row.append(btn);
+        });
+        paletteWrap.append(row);
+      }
+    };
 
     const pickAt = (clientX: number, clientY: number) => {
       if (!loadedImg) return;
@@ -495,23 +789,14 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
       const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
-      const hex = rgbaToHex({ r, g, b, a: a / 255 });
-      const { h, s, l } = rgbToHsl(r, g, b);
-      hexOut.value = hex;
-      rgbOut.value = `rgb(${r}, ${g}, ${b})`;
-      hslOut.value = `hsl(${h}, ${s}%, ${l}%)`;
-      swatch.style.backgroundColor = hex;
+      setPicked(r, g, b, a);
+      const hex = hexOut.value;
 
-      const chip = el('button', 'h-8 w-8 rounded-lg border border-slate-300 shadow-xs');
+      const chip = el('button', 'h-8 w-8 rounded-lg border border-slate-300 shadow-xs dtb-preserve-colors');
       chip.type = 'button';
       chip.title = hex;
       chip.style.backgroundColor = hex;
-      chip.addEventListener('click', () => {
-        hexOut.value = hex;
-        rgbOut.value = `rgb(${r}, ${g}, ${b})`;
-        hslOut.value = `hsl(${h}, ${s}%, ${l}%)`;
-        swatch.style.backgroundColor = hex;
-      });
+      chip.addEventListener('click', () => setPicked(r, g, b, a));
       historyWrap.prepend(chip);
       if (historyWrap.children.length > 16) historyWrap.lastChild?.remove();
       trackToolEvent('tool_complete', slug);
@@ -519,47 +804,54 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
 
     canvas.addEventListener('click', (e) => pickAt(e.clientX, e.clientY));
 
+    const loadImg = async (file: File) => {
+      alert.clear();
+      clearUrls();
+      try {
+        const { img, objectUrl } = await loadImageFromFile(file);
+        loadedImg = img;
+        activeObjectUrls.push(objectUrl);
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx?.drawImage(img, 0, 0);
+        canvas.classList.remove('hidden');
+        extractDominantColors();
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Unable to decode image.');
+      }
+    };
+
     const dz = createDropzone({
       accept: 'image/*',
       label: 'Drop an image or click to pick pixel colors',
-      hint: 'Click or tap anywhere on the loaded image to sample HEX, RGB, and HSL',
-      onFiles: async (files) => {
-        alert.clear();
-        clearUrls();
-        try {
-          const { img, objectUrl } = await loadImageFromFile(files[0]);
-          loadedImg = img;
-          activeObjectUrls.push(objectUrl);
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          ctx?.drawImage(img, 0, 0);
-          canvas.classList.remove('hidden');
-        } catch (err) {
-          alert.showError(err instanceof Error ? err.message : 'Unable to decode image.');
-        }
-      },
+      hint: 'Auto-extracts top palette colors + click/tap anywhere on the image to sample HEX, RGB, HSL',
+      onFiles: (files) => void loadImg(files[0]),
       onError: (msg) => alert.showError(msg),
     });
 
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(createButton('Try Sample Studio Photo', 'secondary', async () => void loadImg(await fetchSamplePhotoFile())));
+
     swatch.style.backgroundColor = '#0284c7';
-    const readout = el('div', 'mt-4 flex flex-wrap items-end gap-3');
+    const readout = el('div', 'mt-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end');
+    const swWrap = el('div', 'flex items-center gap-3');
+    swWrap.append(swatch, createCopyButton(() => hexOut.value, slug, 'Copy HEX'));
     readout.append(
-      swatch,
+      swWrap,
       createField('cp-hex', 'HEX', hexOut),
       createField('cp-rgb', 'RGB', rgbOut),
-      createField('cp-hsl', 'HSL', hslOut),
-      createCopyButton(() => hexOut.value, slug, 'Copy HEX')
+      createField('cp-hsl', 'HSL', hslOut)
     );
     canvas.classList.add('hidden');
-    root.append(dz.root, alert.box, el('div', 'mt-4'), canvas, readout, el('div', 'mt-3'), historyWrap);
+    root.append(dz.root, sampleRow, alert.box, el('div', 'mt-4', ''), canvas, el('div', 'mt-3', ''), paletteWrap, readout, el('div', 'mt-3', ''), historyWrap);
     return;
   }
 
   if (slug === 'favicon-generator') {
     let loadedImg: HTMLImageElement | null = null;
     const bgInp = createInput('color', '#ffffff');
-    bgInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1';
+    bgInp.className = 'h-11 w-20 rounded-lg border border-slate-300 p-1 dtb-preserve-colors';
     const { wrap: padW, input: padCb } = createCheckbox('Add square background padding (prevents rectangular logo distortion)', true);
     const sizes = [16, 32, 180, 192, 512];
 
@@ -587,75 +879,107 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
       stageWrap.innerHTML = '';
       clearUrls();
 
-      const pngBlobs: Array<{ size: number; blob: Blob }> = [];
-      for (const s of sizes) {
-        pngBlobs.push({ size: s, blob: await renderPngSize(loadedImg, s) });
-      }
-      const icoInputs = await Promise.all(
-        pngBlobs
-          .filter((x) => x.size === 16 || x.size === 32)
-          .map(async (x) => ({
-            width: x.size,
-            height: x.size,
-            pngBytes: new Uint8Array(await x.blob.arrayBuffer()),
-          }))
-      );
-      const icoBytes = buildIcoFromPngBuffers(icoInputs);
-      const icoBlob = new Blob([icoBytes as BlobPart], { type: 'image/x-icon' });
-
-      const cards = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6');
-      const icoCard = el('div', 'rounded-xl border border-sky-200 bg-sky-50 p-3 text-center space-y-2');
-      icoCard.append(
-        el('p', 'text-xs font-bold text-slate-900', 'favicon.ico'),
-        el('p', 'text-[11px] text-slate-600', '16px + 32px'),
-        createButton('Download .ico', 'primary', () => triggerBlobDownload(icoBlob, 'favicon.ico', slug, 'ico'))
-      );
-      cards.append(icoCard);
-
-      for (const item of pngBlobs) {
-        const url = URL.createObjectURL(item.blob);
-        activeObjectUrls.push(url);
-        const card = el('div', 'rounded-xl border border-slate-200 bg-white p-3 text-center space-y-2');
-        const thumb = el('img', 'mx-auto h-10 w-10 rounded border border-slate-200 object-contain');
-        thumb.src = url;
-        thumb.alt = `${item.size}px favicon preview`;
-        const fname = item.size === 180 ? 'apple-touch-icon.png' : `favicon-${item.size}x${item.size}.png`;
-        card.append(
-          thumb,
-          el('p', 'text-xs font-semibold text-slate-800', `${item.size}×${item.size}`),
-          createButton('PNG', 'secondary', () => triggerBlobDownload(item.blob, fname, slug, 'png'))
+      try {
+        const pngBlobs: Array<{ size: number; blob: Blob; fname: string }> = [];
+        for (const s of sizes) {
+          const fname = s === 180 ? 'apple-touch-icon.png' : `favicon-${s}x${s}.png`;
+          pngBlobs.push({ size: s, blob: await renderPngSize(loadedImg, s), fname });
+        }
+        const icoInputs = await Promise.all(
+          pngBlobs
+            .filter((x) => x.size === 16 || x.size === 32)
+            .map(async (x) => ({
+              width: x.size,
+              height: x.size,
+              pngBytes: new Uint8Array(await x.blob.arrayBuffer()),
+            }))
         );
-        cards.append(card);
+        const icoBytes = buildIcoFromPngBuffers(icoInputs);
+        const icoBlob = new Blob([icoBytes as BlobPart], { type: 'image/x-icon' });
+
+        const zipEntries: Array<{ name: string; data: Uint8Array }> = [{ name: 'favicon.ico', data: icoBytes }];
+        for (const item of pngBlobs) {
+          zipEntries.push({ name: item.fname, data: new Uint8Array(await item.blob.arrayBuffer()) });
+        }
+        const manifest = JSON.stringify({
+          icons: [
+            { src: '/favicon-192x192.png', type: 'image/png', sizes: '192x192' },
+            { src: '/favicon-512x512.png', type: 'image/png', sizes: '512x512' },
+          ],
+        }, null, 2);
+        zipEntries.push({ name: 'site.webmanifest', data: new TextEncoder().encode(manifest) });
+
+        const cards = el('div', 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6');
+        const icoCard = el('div', 'rounded-xl border border-sky-200 bg-sky-50 p-3 text-center space-y-2');
+        icoCard.append(
+          el('p', 'text-xs font-bold text-slate-900', 'favicon.ico'),
+          el('p', 'text-[11px] text-slate-600', '16px + 32px'),
+          createButton('Download .ico', 'primary', () => triggerBlobDownload(icoBlob, 'favicon.ico', slug, 'ico'))
+        );
+        cards.append(icoCard);
+
+        for (const item of pngBlobs) {
+          const url = URL.createObjectURL(item.blob);
+          activeObjectUrls.push(url);
+          const card = el('div', 'rounded-xl border border-slate-200 bg-white p-3 text-center space-y-2');
+          const thumb = el('img', 'mx-auto h-10 w-10 rounded border border-slate-200 object-contain dtb-preserve-colors');
+          thumb.src = url;
+          thumb.alt = `${item.size}px favicon preview`;
+          card.append(
+            thumb,
+            el('p', 'text-xs font-semibold text-slate-800', `${item.size}×${item.size}`),
+            createButton('PNG', 'secondary', () => triggerBlobDownload(item.blob, item.fname, slug, 'png'))
+          );
+          cards.append(card);
+        }
+
+        const snippetTa = createTextarea(4, '', true);
+        snippetTa.readOnly = true;
+        snippetTa.value = `<link rel="icon" href="/favicon.ico" sizes="any">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n<link rel="manifest" href="/site.webmanifest">`;
+
+        const btnsRow = el('div', 'flex flex-wrap gap-2');
+        btnsRow.append(
+          createButton('Download Full Favicon Pack (.zip)', 'primary', () => {
+            triggerBlobDownload(buildZipArchive(zipEntries), 'digitoolbay-favicons.zip', slug, 'zip');
+          }),
+          createCopyButton(() => snippetTa.value, slug, 'Copy HTML Tags')
+        );
+
+        stageWrap.append(cards, createField('fav-html', 'HTML <head> Tags', snippetTa), btnsRow);
+        trackToolEvent('tool_complete', slug);
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Failed to build favicon pack.');
       }
+    };
 
-      const snippetTa = createTextarea(5, '', true);
-      snippetTa.readOnly = true;
-      snippetTa.value = `<link rel="icon" href="/favicon.ico" sizes="any">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`;
-
-      stageWrap.append(cards, createField('fav-html', 'HTML <head> Tags', snippetTa), createCopyButton(() => snippetTa.value, slug, 'Copy HTML Tags'));
-      trackToolEvent('tool_complete', slug);
+    const loadImg = async (file: File) => {
+      alert.clear();
+      try {
+        const { img, objectUrl } = await loadImageFromFile(file);
+        loadedImg = img;
+        activeObjectUrls.push(objectUrl);
+        await generateAll();
+      } catch (err) {
+        alert.showError(err instanceof Error ? err.message : 'Could not open image.');
+      }
     };
 
     const dz = createDropzone({
       accept: 'image/*',
       label: 'Drop your square logo or icon',
-      hint: 'Generates favicon.ico (16+32px) and PNG sizes 16, 32, 180, 192, 512px locally',
-      onFiles: async (files) => {
-        alert.clear();
-        try {
-          const { img, objectUrl } = await loadImageFromFile(files[0]);
-          loadedImg = img;
-          activeObjectUrls.push(objectUrl);
-          await generateAll();
-        } catch (err) {
-          alert.showError(err instanceof Error ? err.message : 'Could not open image.');
-        }
-      },
+      hint: 'Generates favicon.ico, PNG sizes 16/32/180/192/512px, site.webmanifest, and full ZIP locally',
+      onFiles: (files) => void loadImg(files[0]),
       onError: (msg) => alert.showError(msg),
     });
 
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(createButton('Try Sample Studio Photo', 'secondary', async () => void loadImg(await fetchSamplePhotoFile())));
+
+    const optBar = el('div', 'mt-4 flex flex-wrap items-center gap-4');
+    optBar.append(createField('fav-bg', 'Padding Background', bgInp), padW);
+
     [bgInp, padCb].forEach((n) => n.addEventListener('change', () => void generateAll()));
-    root.append(dz.root, el('div', 'mt-4 flex flex-wrap items-center gap-4'), createField('fav-bg', 'Padding Background', bgInp), padW, alert.box, stageWrap);
+    root.append(dz.root, sampleRow, optBar, alert.box, stageWrap);
     return;
   }
 
@@ -679,33 +1003,41 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
       else outTa.value = lastDataUri;
     };
 
+    const loadFile = (f: File) => {
+      alert.clear();
+      stageWrap.innerHTML = '';
+      const reader = new FileReader();
+      reader.onload = () => {
+        lastDataUri = String(reader.result || '');
+        updateOutput();
+        const thumb = el('img', 'max-h-36 rounded-xl border border-slate-200 mx-auto dtb-preserve-colors');
+        thumb.src = lastDataUri;
+        thumb.alt = f.name;
+        stageWrap.append(
+          createStatGrid([
+            { label: 'Original File', value: formatBytes(f.size) },
+            { label: 'Data URI Length', value: formatBytes(lastDataUri.length) },
+            { label: 'MIME Type', value: f.type || 'unknown' },
+          ]),
+          thumb
+        );
+        trackToolEvent('tool_complete', slug);
+      };
+      reader.onerror = () => alert.showError('Failed to read image file.');
+      reader.readAsDataURL(f);
+    };
+
     const dz = createDropzone({
       accept: 'image/*',
       maxSizeBytes: 10 * 1024 * 1024,
       label: 'Drop an image to convert to Base64',
       hint: 'Best for icons/logos under 100 KB; max 10 MB locally via FileReader',
-      onFiles: (files) => {
-        alert.clear();
-        stageWrap.innerHTML = '';
-        const f = files[0];
-        const reader = new FileReader();
-        reader.onload = () => {
-          lastDataUri = String(reader.result || '');
-          updateOutput();
-          stageWrap.append(
-            createStatGrid([
-              { label: 'Original File', value: formatBytes(f.size) },
-              { label: 'Data URI Length', value: formatBytes(lastDataUri.length) },
-              { label: 'MIME Type', value: f.type || 'unknown' },
-            ])
-          );
-          trackToolEvent('tool_complete', slug);
-        };
-        reader.onerror = () => alert.showError('Failed to read image file.');
-        reader.readAsDataURL(f);
-      },
+      onFiles: (files) => loadFile(files[0]),
       onError: (msg) => alert.showError(msg),
     });
+
+    const sampleRow = el('div', 'mt-2 flex justify-end');
+    sampleRow.append(createButton('Try Sample Studio Photo', 'secondary', async () => loadFile(await fetchSamplePhotoFile())));
 
     modeSel.addEventListener('change', updateOutput);
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
@@ -718,61 +1050,82 @@ export function mountImageTool(slug: string, root: HTMLElement): void {
         dz.resetFile();
       })
     );
-    root.append(dz.root, el('div', 'mt-4'), createField('i2b-mode', 'Output Format', modeSel), el('div', 'mt-3'), createField('i2b-out', 'Encoded Output', outTa), actions, alert.box, stageWrap);
+    root.append(dz.root, sampleRow, el('div', 'mt-4', ''), createField('i2b-mode', 'Output Format', modeSel), el('div', 'mt-3', ''), createField('i2b-out', 'Encoded Output', outTa), actions, alert.box, stageWrap);
     return;
   }
 
   // 40. Image Metadata Viewer
+  const inspectFile = async (file: File) => {
+    alert.clear();
+    stageWrap.innerHTML = '';
+    clearUrls();
+    try {
+      const buffer = await file.arrayBuffer();
+      const { img, objectUrl } = await loadImageFromFile(file);
+      activeObjectUrls.push(objectUrl);
+
+      const exif = extractJpegExif(buffer, file.type);
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      stageWrap.append(
+        createStatGrid([
+          { label: 'File Name', value: file.name },
+          { label: 'File Size', value: formatBytes(file.size) },
+          { label: 'MIME Type', value: file.type || 'Unknown' },
+          { label: 'Dimensions', value: `${w} × ${h} px` },
+          { label: 'Megapixels', value: `${formatNumber((w * h) / 1_000_000, 2)} MP` },
+          { label: 'Last Modified', value: new Date(file.lastModified).toISOString().slice(0, 10) },
+        ])
+      );
+
+      const exifBox = el('div', 'rounded-xl border border-slate-200 bg-white p-4 space-y-2');
+      exifBox.append(el('h3', 'text-sm font-bold text-slate-900', 'JPEG EXIF Inspection'));
+      if (exif.reason) {
+        exifBox.append(el('p', 'text-xs text-slate-600', exif.reason));
+      }
+      const entries = Object.entries(exif.tags);
+      if (entries.length > 0) {
+        const dl = el('dl', 'grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs');
+        for (const [k, v] of entries) {
+          const row = el('div', 'flex justify-between gap-2 border-b border-slate-100 py-1.5');
+          row.append(el('dt', 'font-semibold text-slate-700', k), el('dd', 'dtb-mono text-slate-900', v));
+          dl.append(row);
+        }
+        exifBox.append(dl);
+      }
+
+      const stripBtn = createButton('Strip All EXIF & Download Clean Copy', 'primary', async () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d')!;
+          ctx.drawImage(img, 0, 0);
+          const mime = file.type === 'image/png' ? 'image/png' : file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+          const cleanBlob = await canvasToBlob(c, mime, 0.92);
+          triggerBlobDownload(cleanBlob, `${sanitizeFilename(file.name)}-no-exif.${ext}`, slug, ext);
+          alert.showSuccess('Downloaded clean copy with all EXIF & GPS headers stripped.');
+        } catch (err) {
+          alert.showError(err instanceof Error ? err.message : 'Could not strip metadata.');
+        }
+      });
+
+      stageWrap.append(exifBox, stripBtn);
+      trackToolEvent('tool_complete', slug);
+    } catch (err) {
+      alert.showError(err instanceof Error ? err.message : 'Unable to inspect image metadata.');
+    }
+  };
+
   const dz = createDropzone({
     accept: 'image/*',
     label: 'Drop an image to inspect local file & JPEG EXIF metadata',
-    hint: 'Reads file size, MIME type, dimensions, and JPEG APP1 EXIF tags locally with zero upload',
-    onFiles: async (files) => {
-      alert.clear();
-      stageWrap.innerHTML = '';
-      clearUrls();
-      const file = files[0];
-      try {
-        const buffer = await file.arrayBuffer();
-        const { img, objectUrl } = await loadImageFromFile(file);
-        activeObjectUrls.push(objectUrl);
-
-        const exif = extractJpegExif(buffer, file.type);
-        const w = img.naturalWidth;
-        const h = img.naturalHeight;
-        stageWrap.append(
-          createStatGrid([
-            { label: 'File Name', value: file.name },
-            { label: 'File Size', value: formatBytes(file.size) },
-            { label: 'MIME Type', value: file.type || 'Unknown' },
-            { label: 'Dimensions', value: `${w} × ${h} px` },
-            { label: 'Megapixels', value: `${formatNumber((w * h) / 1_000_000, 2)} MP` },
-            { label: 'Last Modified', value: new Date(file.lastModified).toISOString().slice(0, 10) },
-          ])
-        );
-
-        const exifBox = el('div', 'rounded-xl border border-slate-200 bg-white p-4 space-y-2');
-        exifBox.append(el('h3', 'text-sm font-bold text-slate-900', 'JPEG EXIF Inspection'));
-        if (exif.reason) {
-          exifBox.append(el('p', 'text-xs text-slate-600', exif.reason));
-        }
-        const entries = Object.entries(exif.tags);
-        if (entries.length > 0) {
-          const dl = el('dl', 'grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs');
-          for (const [k, v] of entries) {
-            const row = el('div', 'flex justify-between gap-2 border-b border-slate-100 py-1.5');
-            row.append(el('dt', 'font-semibold text-slate-700', k), el('dd', 'dtb-mono text-slate-900', v));
-            dl.append(row);
-          }
-          exifBox.append(dl);
-        }
-        stageWrap.append(exifBox);
-        trackToolEvent('tool_complete', slug);
-      } catch (err) {
-        alert.showError(err instanceof Error ? err.message : 'Unable to inspect image metadata.');
-      }
-    },
+    hint: 'Reads file size, MIME type, dimensions, and JPEG APP1 EXIF tags locally + lets you strip EXIF cleanly',
+    onFiles: (files) => void inspectFile(files[0]),
     onError: (msg) => alert.showError(msg),
   });
-  root.append(dz.root, alert.box, stageWrap);
+  const sampleRow = el('div', 'mt-2 flex justify-end');
+  sampleRow.append(createButton('Try Sample Studio Photo', 'secondary', async () => void inspectFile(await fetchSamplePhotoFile())));
+  root.append(dz.root, sampleRow, alert.box, stageWrap);
 }

@@ -176,6 +176,8 @@ export function calculateDateDifference(
       totalDays: number;
       weeks: number;
       remainderDays: number;
+      weekdays: number;
+      weekendDays: number;
     }
   | { ok: false; error: string } {
   const d1 = parseIsoDateUtc(startIso);
@@ -207,6 +209,16 @@ export function calculateDateDifference(
     months += 12;
   }
 
+  let weekdays = 0;
+  let weekendDays = 0;
+  const cursor = new Date(start.getTime());
+  for (let i = 0; i < totalDays; i++) {
+    const dow = cursor.getUTCDay();
+    if (dow === 0 || dow === 6) weekendDays++;
+    else weekdays++;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+
   return {
     ok: true,
     swapped,
@@ -216,6 +228,8 @@ export function calculateDateDifference(
     totalDays,
     weeks: Math.floor(totalDays / 7),
     remainderDays: totalDays % 7,
+    weekdays,
+    weekendDays,
   };
 }
 
@@ -231,9 +245,14 @@ export function calculateAverageStats(rawInput: string):
       min: number;
       max: number;
       range: number;
+      stdDevPop: number;
+      stdDevSample: number;
     }
   | { ok: false; error: string } {
-  const tokens = rawInput
+  const normalized = rawInput.includes('\n') && !rawInput.includes(', ')
+    ? rawInput.replace(/(\d),(\d{3})(?=\D|$)/g, '$1$2')
+    : rawInput;
+  const tokens = normalized
     .split(/[\s,;]+/)
     .map((t) => t.trim())
     .filter(Boolean);
@@ -264,9 +283,13 @@ export function calculateAverageStats(rawInput: string):
   }
   const modes = maxFreq > 1 ? [...freq.entries()].filter(([, f]) => f === maxFreq).map(([v]) => v).sort((a, b) => a - b) : [];
 
+  const sqDiffSum = nums.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0);
+  const stdDevPop = Math.sqrt(sqDiffSum / count);
+  const stdDevSample = count > 1 ? Math.sqrt(sqDiffSum / (count - 1)) : 0;
+
   const min = sorted[0];
   const max = sorted[sorted.length - 1];
-  return { ok: true, count, sum, mean, median, modes, min, max, range: max - min };
+  return { ok: true, count, sum, mean, median, modes, min, max, range: max - min, stdDevPop, stdDevSample };
 }
 
 // 7. Ratio Calculator
