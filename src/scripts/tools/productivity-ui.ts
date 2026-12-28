@@ -488,6 +488,17 @@ export function mountProductivityTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-3 flex flex-wrap gap-2');
     actions.append(
       createButton('Calculate', 'primary', run),
+      createButton('Add 10 Business Days', 'secondary', () => {
+        modeSel.value = 'add';
+        offsetInp.value = '10';
+        syncVis();
+      }),
+      createButton('Count Next 30 Days', 'secondary', () => {
+        modeSel.value = 'count';
+        startInp.value = formatIsoDateUtc(new Date());
+        endInp.value = formatIsoDateUtc(new Date(Date.now() + 30 * 86_400_000));
+        syncVis();
+      }),
       createButton('Sample Holidays', 'secondary', () => {
         holTa.value = `${new Date().getFullYear()}-01-01, ${new Date().getFullYear()}-07-04, ${new Date().getFullYear()}-12-25`;
         run();

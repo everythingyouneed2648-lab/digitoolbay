@@ -208,7 +208,7 @@ export function mountDeveloperTool(slug: string, root: HTMLElement): void {
 
   if (slug === 'url-encoder-decoder') {
     const inTa = createTextarea(5, 'Paste URL or query parameter string...', true);
-    inTa.value = 'https://digitoolbay.com/tools/percentage-calculator/?q=15% of 200&ref=home';
+    inTa.value = 'https://example.com/search?q=15%25+of+200&ref=home';
     const outTa = createTextarea(5, 'Encoded or decoded output...', true);
     outTa.readOnly = true;
     const modeSel = createSelect([

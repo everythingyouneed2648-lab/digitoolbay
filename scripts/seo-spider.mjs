@@ -164,6 +164,14 @@ for (const [route, { html }] of routes) {
     }
   }
 
+  // Guard against broken/parameterized self-URL strings leaking into HTML or inline JS
+  if (html.includes('/blog/client-side-privacy/') || html.includes('/tools/pdf-merger/') || html.includes('/cdn-cgi/')) {
+    issues.push(`[Banned Stale/CF Path] ${route}`);
+  }
+  if (/https:\/\/digitoolbay\.com\/[^\s"'`<]*\?/i.test(html)) {
+    issues.push(`[Parameterized Self-URL Crawl Waste] ${route}`);
+  }
+
   const wordCount = stripTags(html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] || '').split(/\s+/).filter(Boolean).length;
   pages.push({ route, titleLen: title.length, titlePx, descLen: desc.length, descPx, h1: h1Matches[0] || '', h2Count: h2Matches.length, wordCount, outlinks });
 }

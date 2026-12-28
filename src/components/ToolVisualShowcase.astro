@@ -13,7 +13,7 @@ const { toolName, categoryName, guide, edge } = Astro.props;
 ---
 
 {edge && (
-  <section aria-labelledby="visual-workflow-heading" class="mt-10 dtb-card overflow-hidden no-print" data-reveal>
+  <section aria-labelledby="visual-workflow-heading" class="mt-8 sm:mt-10 dtb-card overflow-hidden no-print">
     <div class="grid grid-cols-1 lg:grid-cols-12">
       <div class="lg:col-span-5 relative bg-slate-950 overflow-hidden min-h-[210px]">
         <img
@@ -21,7 +21,6 @@ const { toolName, categoryName, guide, edge } = Astro.props;
           alt={`${toolName} — ${categoryName} local browser studio illustration`}
           width="1200"
           height="670"
-          loading="lazy"
           decoding="async"
           class="h-full w-full object-cover"
         />

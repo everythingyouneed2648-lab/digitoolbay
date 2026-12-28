@@ -592,6 +592,23 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
       trackToolEvent('tool_complete', slug);
     };
 
+    const presets = el('div', 'mb-3 flex flex-wrap items-center gap-2');
+    presets.append(el('span', 'text-xs font-semibold text-slate-500', 'Examples:'));
+    [
+      { label: '$1,254.50 Check', num: '1254.50', sys: 'international', cur: 'USD' },
+      { label: '1,000,000 (Million)', num: '1000000', sys: 'international', cur: 'none' },
+      { label: '1,00,000 (1 Lakh INR)', num: '100000', sys: 'indian', cur: 'INR' },
+      { label: '1,00,00,000 (1 Crore)', num: '10000000', sys: 'indian', cur: 'none' },
+    ].forEach((p) =>
+      presets.append(
+        createButton(p.label, 'secondary', () => {
+          numInp.value = p.num;
+          sysSel.value = p.sys;
+          currSel.value = p.cur;
+          run();
+        })
+      )
+    );
     const grid = el('div', 'grid grid-cols-1 gap-4 sm:grid-cols-3');
     grid.append(
       createField('n2w-num', 'Number', numInp),
@@ -601,7 +618,7 @@ export function mountConverterTool(slug: string, root: HTMLElement): void {
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(createButton('Convert to Words', 'primary', run), createCopyButton(() => outTa.value, slug));
     [numInp, sysSel, currSel, andCb].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, el('div', 'mt-3', ''), andW, el('div', 'mt-3', ''), createField('n2w-out', 'Words Output', outTa), actions, alert.box);
+    root.append(presets, grid, el('div', 'mt-3', ''), andW, el('div', 'mt-3', ''), createField('n2w-out', 'Words Output', outTa), actions, alert.box);
     run();
     return;
   }

@@ -1,26 +1,44 @@
 ---
+import type { BlogPost } from '../data/blog';
 import type { ToolGuide } from '../data/guides';
 import { SITE } from '../data/site';
 
 interface Props {
   guide: ToolGuide;
   toolName: string;
+  categoryName?: string;
+  relatedPost?: BlogPost;
 }
 
-const { guide, toolName } = Astro.props;
+const { guide, toolName, categoryName, relatedPost } = Astro.props;
 ---
 
-<article class="mt-12 dtb-card p-6 sm:p-8 dtb-prose no-print" aria-labelledby="guide-heading">
+<article class="mt-10 sm:mt-12 dtb-card p-5 sm:p-8 dtb-prose no-print" aria-labelledby="guide-heading">
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 text-xs text-slate-500">
     <span>By <a href="/legal/editorial-policy/" class="font-semibold text-slate-700 hover:underline">{SITE.editorialName}</a></span>
-    <span>Published &amp; verified: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></span>
+    <span>Published &amp; reviewed: <time datetime={SITE.publishDate}>{SITE.publishDate}</time></span>
   </div>
 
-  <h2 id="guide-heading" class="!mt-5">About {toolName}: Guide &amp; Practical Notes</h2>
+  <h2 id="guide-heading" class="!mt-5">How {toolName} Works &amp; Practical Guide</h2>
   <p>{guide.intro}</p>
   <p>{guide.whatItDoes}</p>
 
-  <h3>How to Use {toolName} Step by Step</h3>
+  <dl class="my-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs sm:grid-cols-3 not-prose">
+    <div>
+      <dt class="font-bold uppercase tracking-wider text-slate-500">Category</dt>
+      <dd class="mt-0.5 font-semibold text-slate-900">{categoryName || 'Online Utility'}</dd>
+    </div>
+    <div>
+      <dt class="font-bold uppercase tracking-wider text-slate-500">Execution Mode</dt>
+      <dd class="mt-0.5 font-semibold text-emerald-600">Client-Side Browser RAM (Free, $0)</dd>
+    </div>
+    <div>
+      <dt class="font-bold uppercase tracking-wider text-slate-500">Privacy Boundary</dt>
+      <dd class="mt-0.5 font-semibold text-slate-900">No file uploads or account login</dd>
+    </div>
+  </dl>
+
+  <h3>Step-by-Step Workflow</h3>
   <ol>
     {guide.steps.map((step) => (
       <li>{step}</li>
@@ -43,7 +61,7 @@ const { guide, toolName } = Astro.props;
 
   <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
     <div>
-      <h3 class="!mt-2">Common Real-World Uses</h3>
+      <h3 class="!mt-2">Where {toolName} Helps Most</h3>
       <ul>
         {guide.useCases.map((u) => (
           <li>{u}</li>
@@ -51,7 +69,7 @@ const { guide, toolName } = Astro.props;
       </ul>
     </div>
     <div>
-      <h3 class="!mt-2">Common Mistakes to Avoid</h3>
+      <h3 class="!mt-2">Pitfalls &amp; Common Mistakes</h3>
       <ul>
         {guide.commonMistakes.map((m) => (
           <li>{m}</li>
@@ -60,13 +78,21 @@ const { guide, toolName } = Astro.props;
     </div>
   </div>
 
-  <h3>Supported Formats, Scope &amp; Limitations</h3>
+  <h3>Scope, Compatibility &amp; Local Privacy</h3>
   <p>{guide.limitsNote}</p>
-
-  <h3>Privacy &amp; Local Processing</h3>
   <p>{guide.privacyNote}</p>
 
-  <h3>Frequently Asked Questions</h3>
+  {relatedPost && (
+    <div class="my-6 rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-4 not-prose">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Deep-Dive Editorial Playbook</p>
+      <a href={`/blog/${relatedPost.slug}/`} class="mt-1 inline-block text-sm sm:text-base font-bold text-slate-900 hover:text-sky-500 hover:underline">
+        {relatedPost.title} &rarr;
+      </a>
+      <p class="mt-1 text-xs sm:text-sm text-slate-600">{relatedPost.description}</p>
+    </div>
+  )}
+
+  <h3>Common Questions About {toolName}</h3>
   <div class="space-y-2.5 not-prose mt-3">
     {guide.faqs.map((faq) => (
       <details class="group rounded-xl border border-slate-200 bg-slate-50/70 p-4 open:bg-white">

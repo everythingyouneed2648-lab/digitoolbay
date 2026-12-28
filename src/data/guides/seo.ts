@@ -266,14 +266,14 @@ export const SEO_GUIDES: Record<string, ToolGuide> = {
     whatItDoes:
       'Constructs clean GA4-ready UTM campaign links using browser `URL` APIs, automatically inserting parameters *before* any `#hash` fragment and optionally forcing lowercase and hyphenated spacing.',
     steps: [
-      'Enter Destination URL (e.g., `https://digitoolbay.com/tools/emi-calculator/`).',
+      'Enter Destination URL (e.g., `https://example.com/pricing/`).',
       'Fill required `utm_source`, `utm_medium`, and `utm_campaign`, plus optional `utm_term` / `utm_content`.',
       'Keep lowercase and hyphen spacing enabled for clean analytics, then copy the Tagged Campaign URL.',
     ],
     workedExample: {
       scenario: 'Tag a spring newsletter link pointing to an anchor section.',
-      inputs: 'URL = https://digitoolbay.com/blog/#guide, source=Newsletter, medium=email, campaign=Spring Launch',
-      output: 'https://digitoolbay.com/blog/?utm_source=newsletter&utm_medium=email&utm_campaign=spring-launch#guide',
+      inputs: 'URL = https://example.com/guide/#pricing, source=Newsletter, medium=email, campaign=Spring Launch',
+      output: 'https://example.com/guide/?utm_source=newsletter&utm_medium=email&utm_campaign=spring-launch#pricing',
       explanation: 'Notice parameters automatically sit before `#guide`, and "Spring Launch" normalizes to `spring-launch`.',
     },
     methodHeading: 'GA4 Naming Hygiene & Fragment Rule',
@@ -314,8 +314,8 @@ export const SEO_GUIDES: Record<string, ToolGuide> = {
     ],
     workedExample: {
       scenario: 'Inspect a tool URL containing query parameters and an anchor.',
-      inputs: 'https://digitoolbay.com/tools/json-formatter/?indent=2&sort=true#guide',
-      output: 'Protocol: https: | Hostname: digitoolbay.com | Pathname: /tools/json-formatter/ | Hash: #guide | Params: indent=2, sort=true',
+      inputs: 'https://example.com/docs/json-formatter/?indent=2&sort=true#guide',
+      output: 'Protocol: https: | Hostname: example.com | Pathname: /docs/json-formatter/ | Hash: #guide | Params: indent=2, sort=true',
       explanation: 'Automatically decodes `%20` and `+` query values cleanly without touching external servers.',
     },
     methodHeading: 'WHATWG Standard URL Decomposition',
@@ -345,47 +345,51 @@ export const SEO_GUIDES: Record<string, ToolGuide> = {
     nextStep: 'Need to encode or decode an individual query parameter string? Use the URL Encoder & Decoder.',
   },
   'keyword-density-checker': {
-    h1: 'Keyword Density Checker',
+    h1: 'Word & Keyword Density Checker',
     intro:
-      'While modern search algorithms rely on semantic meaning rather than rigid percentage formulas, checking phrase frequency helps editors catch accidental word repetition and awkward over-optimization.',
+      'While modern search engines evaluate topic coverage semantically rather than chasing rigid keyword percentages, checking word density and 1-word, 2-word, and 3-word phrase frequency helps writers spot awkward word repetition, thin coverage, and accidental over-optimization before publishing.',
     whatItDoes:
-      'Analyzes pasted draft copy locally across 1-word (unigram), 2-word (bigram), and 3-word (trigram) phrases, with optional English stop-word exclusion and safe HTML stripping.',
+      'Audits pasted draft copy locally across unigram (1-word), bigram (2-word), and trigram (3-word) phrases, calculating exact word density percentage, phrase counts, visual frequency bars, optional stop-word filtering, and safe HTML tag stripping.',
     steps: [
-      'Paste your article or page draft into Draft Copy.',
-      'Pick 1-Word, 2-Word, or 3-Word phrase grouping and toggle stop-word filtering.',
-      'Inspect repeated terms to ensure phrasing reads naturally rather than stuffed.',
+      'Paste your article, product page, or draft paragraph into Draft Copy.',
+      'Pick 1-Word (Word Density), 2-Word Phrases, or 3-Word Phrases and toggle common stop-word exclusion.',
+      'Inspect repeated terms and export the CSV breakdown if sharing with editors.',
     ],
     workedExample: {
-      scenario: 'Audit a 2-sentence paragraph for repeated 2-word phrases.',
+      scenario: 'Check word density across a 16-word paragraph.',
       inputs: '"Client-side browser tools run quickly in your browser without uploading files. Browser tools keep data private."',
-      output: '"browser tools" appears 2 times; top unigram "browser" appears 3 times.',
-      explanation: 'Spotting over-repeated nouns quickly helps you vary phrasing for human readability.',
+      output: 'Total Words: 16 | Top Bigram: "browser tools" (2×) | Top Unigram: "browser" (3×)',
+      explanation: 'Highlighting repeated words visually helps editors substitute natural variations without forced repetition.',
     },
-    methodHeading: 'Anti-Keyword-Stuffing Context',
+    methodHeading: 'Word Density Readability vs. Keyword Stuffing Policy',
     methodDetail:
-      'Google’s Search Spam Policies explicitly penalize **keyword stuffing**. There is NO "ideal 2%–3% target" in modern SEO—this analyzer exists to help you write clearer, non-repetitive prose, never to push artificial density targets.',
+      'Google’s Search Spam Policies explicitly warn against **keyword stuffing**—repeating identical target phrases unnaturally harms readability and hurts rankings. There is no magic "2% density target"; use word density percentages strictly as an editorial diagnostic to ensure natural phrasing and thorough subtopic coverage.',
     useCases: [
-      'Catching distracting verbal tics or repeated phrases when editing long guides',
-      'Checking whether a draft actually discusses the core subtopics you intended',
-      'Auditing product descriptions for unnatural repetition',
+      'Auditing long guides for distracting verbal repetition ("very", "tools", or overused product names)',
+      'Checking word density balance across 2-word and 3-word n-gram subtopics',
+      'Exporting frequency CSV tables cleanly during editorial reviews',
     ],
-    limitsNote: 'Analyzes pasted copy locally (never scrapes arbitrary live URLs, avoiding server SSRF vulnerabilities and website ToS conflicts).',
+    limitsNote: 'Processes user-pasted copy locally (never scrapes arbitrary remote URLs, avoiding server SSRF vulnerabilities and site ToS blocks).',
     commonMistakes: [
-      'Artificially forcing extra mentions of a phrase just to hit an outdated "2.5% density" myth.',
-      'Ignoring readability and natural synonyms.',
+      'Forcing extra occurrences of an exact phrase just to hit an outdated "2.5% keyword density" formula.',
+      'Ignoring natural synonyms and related user questions while obsessing over a single keyword count.',
     ],
-    privacyNote: 'Draft articles stay strictly inside your browser tab.',
+    privacyNote: 'Draft text stays purely in browser RAM with zero server logging.',
     faqs: [
       {
-        question: 'Is there an optimal keyword density percentage for Google SEO?',
-        answer: 'No. Modern search ranking uses semantic understanding; repeating an exact phrase unnaturally harms user experience and risks spam penalties.',
+        question: 'Is there an ideal word density percentage for Google SEO?',
+        answer: 'No. Search engines rank comprehensive, helpful content using semantic context—artificial repetition degrades readability and risks spam penalties.',
       },
       {
-        question: 'Why are words like "the", "and", and "of" hidden by default?',
-        answer: 'Stop-word filtering highlights meaningful topic words rather than common grammatical filler; uncheck it to see raw totals including every word.',
+        question: 'What is the difference between 1-word density and 2- or 3-word n-grams?',
+        answer: '1-word density tracks single words ("browser"), whereas 2-word and 3-word n-grams catch repeated phrases ("browser tools", "percentage change formula").',
+      },
+      {
+        question: 'Why are words like "the", "and", and "of" filtered out by default?',
+        answer: 'Stop-word filtering highlights meaningful topic words instead of filler; uncheck "Ignore common stop words" anytime to inspect raw counts across every token.',
       },
     ],
-    nextStep: 'Inspecting raw HTML markup copied from a page? Try our Website Word Frequency Counter.',
+    nextStep: 'Checking word counts across raw exported HTML markup? Open the Website Word Frequency Counter.',
   },
   'website-word-frequency-counter': {
     h1: 'Website Word Frequency Counter',

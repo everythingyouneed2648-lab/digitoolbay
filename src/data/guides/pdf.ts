@@ -133,45 +133,50 @@ export const PDF_GUIDES: Record<string, ToolGuide> = {
   'extract-pdf-pages': {
     h1: 'Extract PDF Pages',
     intro:
-      'When you only need a signed signature page or a two-page executive summary out of a 60-page PDF report, sending the entire manual leaks unnecessary data and bloats file size.',
+      'When you only need a signed signature sheet, tax form, or two-page executive summary out of a 60-page PDF report, uploading private contracts to cloud converters wastes daily quotas and risks confidentiality.',
     whatItDoes:
-      'Extracts your chosen single pages or ranges (for example, `1-3, 5, 9`) in the exact sequence requested into one clean downloadable PDF.',
+      'Extracts any combination of single pages and page ranges (such as `1, 4-6, 12` or reverse order) into one standalone downloadable PDF locally via `pdf-lib` while keeping vector text, embedded fonts, and resolution intact.',
     steps: [
-      'Load your PDF file to verify its total page count.',
-      'Enter pages or ranges separated by commas (e.g., `1, 4-6`).',
-      'Click Extract & Download PDF.',
+      'Drop or choose a local PDF file (validates PDF header and displays exact total page count).',
+      'Enter pages or hyphen ranges separated by commas (for example, `1, 3-5, 10`).',
+      'Click Extract & Download PDF to save the trimmed document locally.',
     ],
     workedExample: {
-      scenario: 'Pull cover page and final signature page from a 12-page agreement.',
+      scenario: 'Pull only the cover page and signed closing sheet from a 12-page MSA contract.',
       inputs: 'Pages to Extract = "1, 12"',
-      output: 'Clean 2-page PDF containing only original pages 1 and 12.',
-      explanation: 'Validates both indices against 1–12 and writes a clean subset PDF.',
+      output: 'Extracted 2-page PDF (`extracted-pages.pdf`) preserving crisp selectable vector text.',
+      explanation: 'Bounds-checks both indices against 1–12 and copies raw page object trees cleanly via `pdf-lib`.',
     },
-    methodHeading: 'Strict Bounds-Checked Page Subsetting',
+    methodHeading: 'Vector Object Subsetting & Range Validation',
     methodDetail:
-      'Parses range expressions safely (`start-end`, reverse ranges, and individual pages), rejects out-of-range page numbers immediately, and copies only requested pages via `pdf-lib`.',
+      'Unlike browser "Print to PDF" tricks that flatten pages into giant low-res raster images or break internal link boxes, `pdf-lib` `copyPages()` extracts the underlying PDF page object stream directly. Strict range validation catches typos (`0`, negative indices, or `99` on a 10-page document) immediately before output generation.',
     useCases: [
-      'Saving just the signature page or fee schedule from a long PDF contract',
-      'Sharing one chapter from an e-book or manual locally',
-      'Removing confidential appendix pages by extracting only pages 1–8',
+      'Saving just signature pages, invoices, or legal exhibits out of lengthy contracts',
+      'Removing confidential HR or pricing appendices by extracting only approved page ranges',
+      'Extracting specific textbook chapters or slide handouts into lighter files cleanly',
     ],
-    limitsNote: 'Requires unencrypted PDFs. Extracted pages preserve vector text, links within pages, and original graphics.',
+    limitsNote: 'Requires unencrypted PDFs (encrypted/owner-locked files show a clear error rather than hanging). Page indexing starts at `1`, not `0`.',
     commonMistakes: [
-      'Using semicolons instead of commas when wanting all extracted pages inside a single file.',
-      'Entering page `0` (PDF pages here are 1-indexed starting at page 1).',
+      'Entering page `0` when expecting the cover page (PDF extractors here use standard 1-based numbering).',
+      'Forgetting commas between separate pages (`1 5` instead of `1, 5`).',
+      'Trying to use Extract Pages when you actually want to save *every page separately* as a ZIP (use Split PDF instead).',
     ],
-    privacyNote: 'Documents are extracted locally inside browser memory.',
+    privacyNote: 'PDF documents parse and subset completely inside local browser memory with zero upload.',
     faqs: [
       {
-        question: 'Can I extract pages in reverse or custom order like `5, 2-3`?',
-        answer: 'Yes. The extractor preserves the exact sequence you type (`5, 2, 3`).',
+        question: 'Can I extract pages in custom or reverse order like `5, 2-3`?',
+        answer: 'Yes. The extractor retains the exact sequence you write (`5, 2, 3`) inside the new PDF.',
       },
       {
-        question: 'Does this modify my original PDF file on disk?',
-        answer: 'No—your original file stays untouched and a new extracted PDF downloads cleanly.',
+        question: 'Does extracting pages reduce font sharpness or blur scanned PDFs?',
+        answer: 'No. Pages are copied structurally at native vector/scan fidelity without raster re-compression.',
+      },
+      {
+        question: 'Does this overwrite my original PDF on disk?',
+        answer: 'Never—your source file stays untouched and a clean subset PDF downloads separately.',
       },
     ],
-    nextStep: 'Want visual page thumbnails to reorder or drop pages interactively? Try Reorder PDF Pages.',
+    nextStep: 'Need to split a file into separate single-page PDFs inside a ZIP, or drag thumbnails to reorder? Try Split PDF or Reorder PDF Pages.',
   },
   'images-to-pdf': {
     h1: 'Images to PDF',

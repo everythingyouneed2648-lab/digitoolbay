@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import ToolCard from '../../components/ToolCard.astro';
+import { BLOG_POSTS } from '../../data/blog';
 import { CATEGORIES } from '../../data/categories';
 import type { CategoryMeta } from '../../data/categories';
 import { CATEGORY_EDGE_MAP } from '../../data/competitor-edges';
@@ -19,9 +20,23 @@ interface Props {
   category: CategoryMeta;
 }
 
+const CATEGORY_BLOG_MAP: Record<string, string> = {
+  calculators: 'financial-math-compound-interest-and-emi-explained',
+  'text-tools': 'clean-text-slugs-and-unicode-grapheme-handling',
+  'developer-tools': 'developer-encoding-and-cryptography-pitfalls',
+  'image-tools': 'optimizing-images-and-code-for-core-web-vitals',
+  'pdf-tools': 'client-side-pdf-workflows-without-upload-caps',
+  'converters-and-utilities': 'static-qr-codes-barcodes-and-dst-timezone-math',
+  'seo-and-website-tools': 'technical-seo-hygiene-for-static-websites',
+  'web-design-and-css-tools': 'wcag-color-contrast-and-dark-ui-engineering',
+  'data-and-security-tools': 'how-client-side-browser-tools-protect-privacy',
+  'productivity-tools': 'remote-team-timezones-pomodoro-and-freelance-invoicing',
+};
+
 const { category } = Astro.props;
 const tools = getToolsByCategory(category.slug);
 const edge = CATEGORY_EDGE_MAP[category.slug];
+const pillarPost = BLOG_POSTS.find((p) => p.slug === CATEGORY_BLOG_MAP[category.slug]);
 const canonicalPath = `/categories/${category.slug}/`;
 const otherCategories = CATEGORIES.filter((c) => c.slug !== category.slug);
 
@@ -98,7 +113,20 @@ const jsonLd = {
       ))}
     </section>
 
-    <section aria-label="Explore other categories" class="mt-14 border-t border-slate-200 pt-10">
+    {pillarPost && (
+      <section aria-label={`${category.name} playbook`} class="mt-10 dtb-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-emerald-500/30">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-500">Recommended Playbook · {pillarPost.readTime}</span>
+          <h2 class="mt-1 text-lg sm:text-xl font-bold text-slate-900">{pillarPost.title}</h2>
+          <p class="mt-1 text-sm text-slate-600">{pillarPost.description}</p>
+        </div>
+        <a href={`/blog/${pillarPost.slug}/`} class="dtb-btn dtb-btn-primary shrink-0 text-sm">
+          Read Playbook &rarr;
+        </a>
+      </section>
+    )}
+
+    <section aria-label="Explore other categories" class="mt-12 border-t border-slate-200 pt-10">
       <h2 class="text-lg font-bold text-slate-900">Explore Other Tool Categories</h2>
       <div class="mt-4 flex flex-wrap gap-2">
         {otherCategories.map((c) => (

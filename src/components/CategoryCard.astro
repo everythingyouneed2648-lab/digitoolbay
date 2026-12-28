@@ -13,7 +13,6 @@ const edge = CATEGORY_EDGE_MAP[category.slug];
 
 <a
   href={`/categories/${category.slug}/`}
-  data-reveal
   class="group dtb-card overflow-hidden flex flex-col justify-between"
 >
   {edge && (
@@ -23,7 +22,6 @@ const edge = CATEGORY_EDGE_MAP[category.slug];
         alt={`${category.name} studio showcase`}
         width="1200"
         height="670"
-        loading="lazy"
         decoding="async"
         class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
       />

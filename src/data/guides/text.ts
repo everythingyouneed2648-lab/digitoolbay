@@ -391,44 +391,48 @@ export const TEXT_GUIDES: Record<string, ToolGuide> = {
   'reverse-text-generator': {
     h1: 'Reverse Text Generator',
     intro:
-      'Naive JavaScript text reversers split strings on UTF-16 code units, mangling emojis (like 🚀 or 👨‍👩‍👧) and accented characters into broken replacement boxes.',
+      'Naive JavaScript text reversers split strings on UTF-16 code units rather than human-perceived visual characters, turning emojis (like 🚀 or 👨‍👩‍👧), accented letters, and combining diacritics into corrupted replacement boxes.',
     whatItDoes:
-      'Reverses text safely across three modes: Grapheme-safe Character reversal, Word-order reversal per line, and full Line-order reversal.',
+      'Reverses any text cleanly across three specialized modes—Grapheme-Safe Character Reversal, Word-Order Reversal per line, and full Line-Order Reversal—so both text formatting and server log analysis work accurately.',
     steps: [
-      'Enter or paste text into Original Text.',
-      'Choose Reverse Characters, Reverse Word Order, or Reverse Line Order.',
-      'Copy the reversed result immediately.',
+      'Paste text, names, or multi-line logs into Original Text.',
+      'Pick Reverse Characters, Reverse Word Order (Per Line), or Reverse Line Order.',
+      'Copy the flipped output immediately with one click.',
     ],
     workedExample: {
-      scenario: 'Reverse a line containing an emoji safely.',
+      scenario: 'Reverse text containing a 2-unit emoji without corrupting surrogate pairs.',
       inputs: 'Mode: Reverse Characters | Input: "DigiToolBay 🚀"',
       output: '"🚀 yaBlooTigiD"',
-      explanation: 'Intl.Segmenter keeps the two-unit 🚀 surrogate pair intact as a single visual grapheme at the front.',
+      explanation: 'Browser `Intl.Segmenter` groups surrogate pairs cleanly into a single indivisible grapheme cluster.',
     },
-    methodHeading: 'Intl.Segmenter Grapheme Cluster Safety',
+    methodHeading: 'Intl.Segmenter Grapheme Safety vs. UTF-16 .split("")',
     methodDetail:
-      'Instead of `.split("")`, character reversal iterates `Intl.Segmenter("en", { granularity: "grapheme" })` so combining accents and multi-code-point emojis remain intact when flipped.',
+      'In JavaScript, `"🚀".length` equals `2` because emojis outside the Basic Multilingual Plane occupy two UTF-16 code units. Calling `.split("").reverse().join("")` flips the surrogate halves backwards into broken mojibake—whereas iterating `Intl.Segmenter("en", { granularity: "grapheme" })` preserves complex ZWJ family emojis, flags, and accented glyphs intact.',
     useCases: [
-      'Reversing chronological server log lines (newest-first vs. oldest-first)',
-      'Flipping "First Last" word order or testing palindrome strings',
-      'Creating mirror text puzzles without corrupting Unicode emojis',
+      'Flipping chronological server logs, CSV history lines, or chat transcripts oldest-to-newest',
+      'Reversing "Last, First" name sequences or testing palindrome strings',
+      'Generating mirror-order strings safely without breaking Unicode emojis or accents',
     ],
-    limitsNote: 'Very old browsers lacking Intl.Segmenter fall back to `Array.from()` code-point splitting.',
+    limitsNote: 'Very old browsers lacking `Intl.Segmenter` fall back automatically to `Array.from()` Unicode code-point splitting. Directional RTL scripts (Arabic/Hebrew) follow Unicode Bidi ordering rules inside editors.',
     commonMistakes: [
-      'Using Character reversal when you actually want the last line of a log file moved to the top (use Reverse Line Order).',
-      'Using `.split("").reverse().join("")` in code on strings with emojis or accents.',
+      'Selecting Character Reversal when you actually want the bottom log line moved to the top (use Reverse Line Order).',
+      'Using naive `.split("").reverse()` in JavaScript code on user strings with emojis or accents.',
     ],
-    privacyNote: 'Runs completely locally in your browser.',
+    privacyNote: 'Reversal runs instantaneously inside browser memory.',
     faqs: [
       {
-        question: 'How do I reverse the order of lines in a log file without flipping the letters?',
-        answer: 'Select "Reverse Line Order" from the Reversal Mode dropdown.',
+        question: 'How do I reverse lines top-to-bottom without flipping words backward?',
+        answer: 'Select "Reverse Line Order" from the mode selector—each line stays readable while line sequence flips bottom-to-top.',
       },
       {
-        question: 'Why do emojis stay intact here instead of turning into garbled symbols?',
-        answer: 'Because browser Intl.Segmenter treats full grapheme clusters—not raw UTF-16 halves—as indivisible units.',
+        question: 'Why do emojis stay intact instead of breaking into question marks?',
+        answer: 'Because browser `Intl.Segmenter` segments visual grapheme clusters before reversing, keeping multi-byte surrogate emojis unbroken.',
+      },
+      {
+        question: 'Can I flip "John Doe" into "Doe John" across multiple rows?',
+        answer: 'Yes—choose "Reverse Word Order (Per Line)" to reverse token ordering cleanly on each line independently.',
       },
     ],
-    nextStep: 'Want to sort lines alphabetically or shuffle them? Open Sort Text Lines.',
+    nextStep: 'Need to clean duplicate lines or sort alphabetical lists too? Use Sort Text Lines or Remove Duplicate Lines.',
   },
 };

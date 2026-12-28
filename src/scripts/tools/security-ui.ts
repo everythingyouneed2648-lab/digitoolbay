@@ -411,6 +411,22 @@ export function mountSecurityTool(slug: string, root: HTMLElement): void {
       createField('rsg-cs', 'Character Set', csSel),
       custField
     );
+    const presets = el('div', 'mb-3 flex flex-wrap items-center gap-2');
+    presets.append(el('span', 'text-xs font-semibold text-slate-500', 'Quick Presets:'));
+    [
+      { label: '64-Char Hex (256-bit)', len: '64', cs: 'hex' },
+      { label: '32-Char Hex (128-bit)', len: '32', cs: 'hex' },
+      { label: '43-Char Base64URL', len: '43', cs: 'base64url' },
+      { label: '24-Char Alphanumeric', len: '24', cs: 'alphanumeric' },
+    ].forEach((p) =>
+      presets.append(
+        createButton(p.label, 'secondary', () => {
+          lenInp.value = p.len;
+          csSel.value = p.cs;
+          run();
+        })
+      )
+    );
     const actions = el('div', 'mt-4 flex flex-wrap gap-2');
     actions.append(
       createButton('Regenerate Tokens', 'primary', run),
@@ -420,7 +436,7 @@ export function mountSecurityTool(slug: string, root: HTMLElement): void {
       })
     );
     [lenInp, cntInp, csSel, custInp].forEach((n) => n.addEventListener('input', run));
-    root.append(grid, actions, alert.box, outputWrap, el('div', 'mt-4'), createField('rsg-out', 'Generated Strings', outTa));
+    root.append(presets, grid, actions, alert.box, outputWrap, el('div', 'mt-4'), createField('rsg-out', 'Generated Strings', outTa));
     run();
     return;
   }

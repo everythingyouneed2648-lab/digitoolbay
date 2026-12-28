@@ -49,7 +49,7 @@ export function mountSeoTool(slug: string, root: HTMLElement): void {
 
   // 1-2. Meta Title & Meta Description Pixel Width Preview (Desktop + Mobile SERP)
   if (slug === 'meta-title-preview-tool' || slug === 'meta-description-preview-tool') {
-    const urlInp = createInput('url', 'https://digitoolbay.com/tools/pdf-merger/');
+    const urlInp = createInput('url', 'https://example.com/tools/merge-pdf/');
     const titleInp = createInput(
       'text',
       'Merge PDF Online Free — Combine Files Offline | DigiToolBay',
@@ -467,7 +467,7 @@ export function mountSeoTool(slug: string, root: HTMLElement): void {
       { value: 'SoftwareApplication', label: 'SoftwareApplication (Web Tool)' },
     ]);
     const nameInp = createInput('text', 'How Browser-Side Tools Protect User Privacy');
-    const urlInp = createInput('url', 'https://digitoolbay.com/blog/client-side-privacy/');
+    const urlInp = createInput('url', 'https://digitoolbay.com/blog/how-client-side-browser-tools-protect-privacy/');
     const descTa = createTextarea(2, 'Concise summary matching visible page content...');
     descTa.value = 'Why client-side execution keeps user documents and sensitive text off third-party servers.';
     const authorInp = createInput('text', 'DigiToolBay Editorial Team');
@@ -614,7 +614,7 @@ export function mountSeoTool(slug: string, root: HTMLElement): void {
         });
         extraBuilder.append(
           createButton('+ Add Crumb Step', 'secondary', () => {
-            crumbRows.push({ name: 'Subpage', url: 'https://digitoolbay.com/tools/' });
+            crumbRows.push({ name: 'Categories', url: 'https://digitoolbay.com/categories/' });
             renderExtraBuilder();
             run();
           })
@@ -712,7 +712,7 @@ export function mountSeoTool(slug: string, root: HTMLElement): void {
 
   // 8. URL Parser & Query Inspector
   if (slug === 'url-parser') {
-    const urlInp = createInput('url', 'https://digitoolbay.com/tools/json-formatter/?indent=2&sort=true#guide', 'Paste full URL...');
+    const urlInp = createInput('url', 'https://example.com/tools/json-formatter/?indent=2&sort=true#guide', 'Paste full URL...');
 
     const run = () => {
       alert.clear();

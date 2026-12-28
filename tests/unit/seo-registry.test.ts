@@ -73,4 +73,13 @@ describe('DigiToolBay Registry & SEO Guide Integrity', () => {
       }
     }
   });
+
+  it('contains zero stale 404 or parameterized self-URLs in guide examples', () => {
+    for (const [slug, g] of Object.entries(GUIDES)) {
+      const joined = JSON.stringify(g);
+      expect(joined, `Stale URL in ${slug}`).not.toContain('/blog/client-side-privacy/');
+      expect(joined, `Stale URL in ${slug}`).not.toContain('/tools/pdf-merger/');
+      expect(joined, `Parameterized digitoolbay.com URL in ${slug}`).not.toMatch(/https:\/\/digitoolbay\.com\/[^"']*\?/);
+    }
+  });
 });

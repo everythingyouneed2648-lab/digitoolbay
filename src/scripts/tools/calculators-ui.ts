@@ -797,7 +797,25 @@ export function mountCalculatorTool(slug: string, root: HTMLElement): void {
       run();
     })
   );
+  const presets = el('div', 'mb-3 flex flex-wrap items-center gap-2');
+  presets.append(el('span', 'text-xs font-semibold text-slate-500', 'Presets:'));
+  [
+    { label: 'Daily Savings (365/yr)', prin: '10000', mon: '0', rate: '5', yrs: '10', freq: '365' },
+    { label: 'Monthly Wealth Plan', prin: '10000', mon: '250', rate: '7', yrs: '15', freq: '12' },
+    { label: 'Annual Comparison', prin: '10000', mon: '0', rate: '7', yrs: '10', freq: '1' },
+  ].forEach((p) =>
+    presets.append(
+      createButton(p.label, 'secondary', () => {
+        prinInp.value = p.prin;
+        monthlyInp.value = p.mon;
+        rateInp.value = p.rate;
+        yrsInp.value = p.yrs;
+        freqSel.value = p.freq;
+        run();
+      })
+    )
+  );
   [currSel, prinInp, monthlyInp, rateInp, yrsInp, freqSel].forEach((n) => n.addEventListener('input', run));
-  root.append(grid, actions, alert.box, outputWrap);
+  root.append(presets, grid, actions, alert.box, outputWrap);
   run();
 }

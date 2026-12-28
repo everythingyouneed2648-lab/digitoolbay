@@ -133,45 +133,49 @@ export const IMAGE_GUIDES: Record<string, ToolGuide> = {
   'jpg-to-png-converter': {
     h1: 'JPG to PNG Converter',
     intro:
-      'Legacy workflows, document templates, and certain graphic editors strictly ask for `.png` files even when your source photo is a `.jpg`.',
+      'Print labs, university application portals, UI graphic workflows, and overlay templates frequently demand `.png` files even when your camera or scanner output is a `.jpg`—and re-saving JPEGs repeatedly causes visible compression blotches.',
     whatItDoes:
-      'Decodes JPG/JPEG images via browser Canvas and re-encodes them into lossless PNG files locally with immediate visual preview and file-size transparency.',
+      'Decodes JPG and JPEG photos locally via HTML5 Canvas (`image/png`), outputting true lossless PNG buffers with side-by-side preview, exact byte comparison, and batch-safe single downloads.',
     steps: [
-      'Drop or choose a `.jpg` or `.jpeg` image.',
-      'Review the output preview and size comparison immediately.',
-      'Click Download `.png`.',
+      'Drop or choose a `.jpg` or `.jpeg` file from your computer or phone (processed offline).',
+      'Inspect rendered resolution, pixel preview, and output PNG byte weight.',
+      'Click Download `.png` immediately with preserved dimensions.',
     ],
     workedExample: {
-      scenario: 'Convert a 120 KB JPEG product photo into PNG format.',
-      inputs: 'product-photo.jpg (120 KB)',
-      output: 'product-photo.png (typically larger lossless PNG file)',
-      explanation: 'Every pixel decodes into lossless PNG encoding without further JPEG artifact buildup.',
+      scenario: 'Convert a 120 KB JPEG product photo into lossless PNG prior to cropping or graphic edits.',
+      inputs: 'product-photo.jpg (120 KB, 1200×800)',
+      output: 'product-photo.png (lossless 24-bit RGBA bitmap preserving crisp post-decode pixels)',
+      explanation: 'Converts decoded RGB image frames into lossless PNG compression so subsequent edits suffer zero extra JPEG quantization.',
     },
-    methodHeading: 'Lossy-to-Lossless Reality',
+    methodHeading: 'Lossy-to-Lossless Decoding Explained Honestly',
     methodDetail:
-      'Converting JPEG to PNG avoids introducing *additional* JPEG compression artifacts if you edit and re-save repeatedly. However, it cannot magically recover fine grain or sharp text edges already lost when the original JPEG was compressed.',
+      'JPEG uses lossy 8×8 DCT compression that permanently discards high-frequency visual detail at capture time. Converting `.jpg` to `.png` halts *future* generational degradation when editing text/graphics over the image, though it cannot restore detail already blurred by original JPEG compression—and lossless PNG output is naturally larger than the compressed `.jpg`.',
     useCases: [
-      'Satisfying strict `.png`-only upload validators',
-      'Preparing a photo for further cropping/annotation without repeated JPEG generational loss',
-      'Standardizing asset extensions inside a project folder',
+      'Meeting government, academic, or marketplace form rules that accept only `.png` images',
+      'Converting a source photo into lossless `.png` before running cropping or annotation layers',
+      'Unifying asset file extensions cleanly across design projects offline',
     ],
-    limitsNote: 'JPEG files contain no alpha transparency channel, so the resulting PNG will still be opaque unless transparency is edited separately.',
+    limitsNote: 'Source `.jpg` files contain no alpha transparency channel, so converted PNGs stay opaque unless transparent regions are painted later in an editor. Browser Canvas also normalizes CMYK JPEGs to standard sRGB color.',
     commonMistakes: [
-      'Expecting JPG-to-PNG conversion to remove blurry JPEG compression artifacts or make a photo smaller.',
-      'Converting an entire photo gallery to PNG when WebP or JPEG saves far more bandwidth.',
+      'Expecting JPG-to-PNG conversion to shrink file size (lossless PNG is typically 3–6× larger than `.jpg`).',
+      'Converting an entire photo gallery to PNG for websites instead of WebP or optimized JPEG (which hurts LCP speed).',
     ],
-    privacyNote: 'Files stay entirely in your browser memory.',
+    privacyNote: 'Your photos decode and convert locally in browser RAM without touching external servers.',
     faqs: [
       {
-        question: 'Does converting JPG to PNG improve image quality?',
-        answer: 'No. It preserves current decoded pixels losslessly and stops *future* compression loss, but cannot reconstruct lost detail.',
+        question: 'Does converting JPG to PNG sharpen blurry photos or improve quality?',
+        answer: 'No. It locks current decoded pixels losslessly and avoids additional JPEG loss during future edits, but cannot reconstruct discarded detail.',
       },
       {
-        question: 'Why is the output PNG bigger than my JPG?',
-        answer: 'PNG uses lossless compression, which needs more bytes to encode natural camera gradients than lossy JPEG.',
+        question: 'Why did my file size increase after converting from JPG to PNG?',
+        answer: 'PNG uses lossless Deflate compression, which needs more bytes for natural camera noise and skin gradients than lossy JPEG.',
+      },
+      {
+        question: 'Can I make the background transparent during conversion?',
+        answer: 'Plain format conversion retains opaque pixels; removing a solid background cleanly requires a dedicated masking/cutout editor.',
       },
     ],
-    nextStep: 'Need the reverse—turning heavy PNGs into compact JPEGs with custom backdrops? Try PNG to JPG Converter.',
+    nextStep: 'Need the reverse—compressing bulky PNG screenshots into small JPG or WebP files? Try PNG to JPG Converter or WebP Converter.',
   },
   'png-to-jpg-converter': {
     h1: 'PNG to JPG Converter',
